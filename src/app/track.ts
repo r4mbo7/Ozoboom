@@ -12,6 +12,16 @@ export function drawTrack(
   return pickOf(pool, Math.floor(random() * pool.length));
 }
 
+// The track a festival walks into on `set`: the same on every peer.
+export function walkedTrack(
+  tracks: readonly MusicTrack[],
+  set: SetDefinition,
+  lastId: string,
+  seed: number,
+): MusicTrack {
+  return drawTrack(stageTracks(tracks, set.trackIds), lastId, seededRandom(seed, set.id));
+}
+
 export function stageTracks(
   tracks: readonly MusicTrack[],
   trackIds: readonly string[],

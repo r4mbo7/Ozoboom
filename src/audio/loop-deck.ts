@@ -1,6 +1,7 @@
 import type { MusicTrack, SetDefinition } from '../data/types';
 import { clamp, wrap } from '../shared/scalar';
 import type { Tempo } from '../shared/tempo';
+import { loopSpot, stemSpot, tierSpot, type DropGrid } from '../sim/music-spot';
 import type { SetSegment } from '../sim/state';
 import {
   LOOKAHEAD_SECONDS,
@@ -15,7 +16,7 @@ import { loopSeconds, loopableBar, type FileSpot, type HeldBar } from './held-ba
 import { LOUDEST_PEAK, MUSIC_BUS_GAIN } from './master';
 import { decodeSlot, type FetchFile } from './menu-track';
 import { EXTINCTION_SECONDS } from './music-hits';
-import { PULSE_GAIN, barsIntoTier, segmentMusicStart, type SetMoment } from './music-score';
+import { PULSE_GAIN, segmentMusicStart, type SetMoment } from './music-score';
 import { CUT_SECONDS, type HeartbeatLoop } from './music-step';
 import { heartbeatSlotId, momentSlotIds, musicSlotOf, stemSlotId } from './slot-ids';
 import type { LoopFile } from './sound-file';
@@ -154,50 +155,13 @@ const NO_LOOPS: Promise<void> = Promise.resolve();
 
 const spot = ({ buffer, seconds }: Part, from: number): FileSpot => ({ buffer, from, seconds });
 
-// Where a drop and its loop sit in their tier, in seconds from its buildup's start.
-interface DropGrid {
-  readonly start: number;
-  // Where its loop starts, after its opening, and how long it lasts.
-  readonly from: number;
-  readonly seconds: number;
-}
-
-function tierGrid(
+// Where a moment's file sits in its tier, in seconds from its buildup's start.
+const tierGrid = (
   moment: SetMoment,
   { opening, loop }: Layout,
   stage: SetDefinition,
   bar: number,
-): { readonly since: number; readonly drop: DropGrid | null } {
-  const since = barsIntoTier(moment, stage) * bar;
-  return {
-    since,
-    drop:
-      moment.segment === 'drop'
-        ? { start: since, from: since + (opening?.seconds ?? 0), seconds: loop.seconds }
-        : null,
-  };
-}
-
-// Where a stem of `seconds` plays `into` seconds into its tier, and where its source loops back to.
-// It runs through its file from its tier's buildup, a file shorter than the moments before the drop
-// looping whole. In a drop, past its end, it loops its last part, as long as the drop's loop: on from
-// its end when the file runs into the drop, on that loop's grid when it ends before the drop.
-function stemLoop(
-  into: number,
-  seconds: number,
-  drop: DropGrid | null,
-): { readonly offset: number; readonly loopStart: number } {
-  if (drop === null) {
-    return { offset: wrap(into, seconds), loopStart: 0 };
-  }
-  const last = Math.min(drop.seconds, seconds);
-  const loopStart = seconds - last;
-  if (into < seconds) {
-    return { offset: into, loopStart };
-  }
-  const from = seconds > drop.start ? seconds : drop.from;
-  return { offset: loopStart + wrap(into - from, last), loopStart };
-}
+) => tierSpot(moment, stage, bar, opening?.seconds ?? 0, loop.seconds);
 
 const sameMoment = (moment: SetMoment, other: SetMoment | null): boolean =>
   other !== null &&
@@ -351,10 +315,11 @@ export function createLoopDeck(
     fade.connect(level);
     const chain = { fade, sources: [] };
     const { opening, loop } = layout;
+    const { part, offset } = loopSpot(position, opening?.seconds ?? 0, loop.seconds);
     const source =
-      opening !== null && position < opening.seconds
-        ? play(chain, opening, at, position, true)
-        : play(chain, loop, at, wrap(position - (opening?.seconds ?? 0), loop.seconds), false);
+      opening !== null && part === 'opening'
+        ? play(chain, opening, at, offset, true)
+        : play(chain, loop, at, offset, false);
     return {
       ...chain,
       moment: { ...of },
@@ -449,7 +414,7 @@ export function createLoopDeck(
     );
     const position = voice.position + (at - voice.time) * voice.rate;
     const { since, drop } = tierGrid(voice.moment, voice.layout, cue.stage, bar);
-    const { offset, loopStart } = stemLoop(since + position, part.seconds, drop);
+    const { offset, loopStart } = stemSpot(since + position, part.seconds, drop);
     const joined = entry !== null && fromTick >= entry ? entry : null;
     return addStem(voice, speaker, part, presence, {
       at,
@@ -656,7 +621,7 @@ export function createLoopDeck(
           : spot(loop, 0);
       return loopableBar(context, spot(opening, position), after, seconds, null);
     }
-    const from = wrap(position - (opening?.seconds ?? 0), loop.seconds);
+    const from = loopSpot(position, opening?.seconds ?? 0, loop.seconds).offset;
     return loopableBar(context, spot(loop, from), spot(loop, from + seconds), seconds, null);
   }
 
@@ -676,10 +641,10 @@ export function createLoopDeck(
       return;
     }
     const seconds = loopSeconds(hold);
-    const from = stemLoop(into, part.seconds, drop).offset;
+    const from = stemSpot(into, part.seconds, drop).offset;
     const silentFrom = hold.cutTick === null ? null : (hold.cutTick - hold.fromTick) * TICK_SECONDS;
     const after =
-      silentFrom === null ? spot(part, stemLoop(into + seconds, part.seconds, drop).offset) : null;
+      silentFrom === null ? spot(part, stemSpot(into + seconds, part.seconds, drop).offset) : null;
     const buffer = loopableBar(context, spot(part, from), after, seconds, silentFrom);
     const presence = stemPresenceAt(
       hold.untilTick - 1,

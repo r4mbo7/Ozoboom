@@ -41,6 +41,31 @@ export function momentSlotIds(
   return [`${part}/${trackId}/${String(tierIndex + 1)}/${moment}`, `${part}/${trackId}/${moment}`];
 }
 
+export const MOMENTS: readonly SetSegment[] = ['buildup', 'break', 'drop'];
+
+// The moment slot an id names; null for any other slot.
+export function momentSlotOf(slotId: string): {
+  readonly part: 'loop' | 'opening';
+  readonly trackId: string;
+  readonly tierIndex: number | null;
+  readonly moment: SetSegment;
+} | null {
+  const parts = slotId.split('/');
+  const [part, trackId] = parts;
+  const moment = MOMENTS.find((segment) => segment === parts.at(-1));
+  const tier = parts.length === 4 ? Number(parts[2]) - 1 : null;
+  if (
+    (part !== 'loop' && part !== 'opening') ||
+    trackId === undefined ||
+    moment === undefined ||
+    (parts.length !== 3 && parts.length !== 4) ||
+    (tier !== null && !(Number.isInteger(tier) && tier >= 0))
+  ) {
+    return null;
+  }
+  return { part, trackId, tierIndex: tier, moment };
+}
+
 const MUSIC_PARTS = ['loop', 'opening', 'stem', 'entry', 'heartbeat'] as const;
 
 // The track a music slot belongs to, and which part of it; null for a sample slot.

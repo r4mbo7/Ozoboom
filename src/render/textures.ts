@@ -62,6 +62,7 @@ export interface Textures {
   readonly enemyShot: Shape;
   readonly bottle: Shape;
   readonly speakers: Readonly<Record<string, Shape>>;
+  readonly signals: Readonly<Record<string, Shape>>;
   readonly zone: Shape;
   readonly sweep: Shape;
   readonly masks: MaskSet;
@@ -281,6 +282,7 @@ export function destroyTextures(textures: Textures): void {
     ...Object.values(textures).filter((value): value is Shape => 'texture' in value),
     ...Object.values(textures.traps),
     ...Object.values(textures.speakers),
+    ...Object.values(textures.signals),
     textures.classFx.trail,
     textures.classFx.mandala,
     ...specialShapes(textures.specials),

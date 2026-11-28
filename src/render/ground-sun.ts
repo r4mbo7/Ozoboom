@@ -31,6 +31,11 @@ function sunStrength(fraction: number): number {
     : smooth(NIGHT_END, DAWN_AT, fraction);
 }
 
+// 1 through the night, 0 once the sun is up: what fades out toward day.
+export function nightOf(fraction: number): number {
+  return 1 - sunStrength(fraction);
+}
+
 export function shadowAt(fraction: number): Shadow {
   const strength = sunStrength(fraction);
   if (fraction < NIGHT_START) {
@@ -55,7 +60,7 @@ export function firefliesAt(fraction: number, calm: boolean): number {
   return Math.ceil(most * fireflyLevel(fraction));
 }
 
-function luminance(color: number): number {
+export function luminance(color: number): number {
   const linear = (shift: number): number => {
     const value = ((color >> shift) & 0xff) / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;

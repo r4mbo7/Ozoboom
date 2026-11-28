@@ -5,7 +5,7 @@ import { TRACKS } from '../data/tracks';
 import type { GameContent, SetDefinition } from '../data/types';
 import type { SimState } from '../sim/state';
 import { type DevOptions, type Landings, createLandings } from './dev';
-import { drawTrack, seededRandom, stageTracks } from './track';
+import { walkedTrack } from './track';
 import { playedSets } from '../data/played-sets';
 
 const DEFAULT_BREAK_BARS = 4;
@@ -46,12 +46,7 @@ export function createGameSound(
     ...(samples === undefined ? {} : { samples }),
     setOf: (setId) => playedSets(content).find((candidate) => candidate.id === setId),
     // Every peer of a festival walks into the same track of the stage ahead.
-    trackFor: (set) =>
-      drawTrack(
-        stageTracks(TRACKS, set.trackIds),
-        game.lastTrackId(),
-        seededRandom(game.state().seed, set.id),
-      ),
+    trackFor: (set) => walkedTrack(TRACKS, set, game.lastTrackId(), game.state().seed),
     breakBars: (tier) =>
       game.setNamed(game.state().setId).tiers[tier]?.breakBars ?? DEFAULT_BREAK_BARS,
     trapEffectOf: (id) => content.traps.find((trap) => trap.id === id)?.effect.kind ?? id,

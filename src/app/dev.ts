@@ -399,6 +399,10 @@ function landOn(state: SimState, tier: number, segment: SetSegment): void {
   state.events.push({ type: 'segment', segment, tier });
 }
 
+// The bad vibes still on the floor at sunrise, on a ring around the stage: they drop their masks
+// and file out the exits.
+const SUNRISE_VIBES = { count: 14, from: 260, spread: 160 };
+
 const SUNRISE_TRAPS = [
   { kind: 'caisson-de-basse', dx: -220, dy: 140 },
   { kind: 'laser', dx: 240, dy: -120 },
@@ -408,6 +412,17 @@ export function sunriseScene(state: SimState, content: GameContent): void {
   const set = content.sets.find((candidate) => candidate.id === state.setId);
   if (set === undefined) {
     throw new Error(`no stage "${state.setId}" for ?dev=sunrise`);
+  }
+  const kinds = [...new Set(set.tiers.flatMap((tier) => tier.spawns.map((rule) => rule.enemyId)))];
+  for (let index = 0; index < SUNRISE_VIBES.count; index++) {
+    const kind = content.enemies.find((enemy) => enemy.id === kinds[index % kinds.length]);
+    if (kind !== undefined) {
+      const angle = (index / SUNRISE_VIBES.count) * 2 * Math.PI;
+      const reach = SUNRISE_VIBES.from + ((index * 53) % SUNRISE_VIBES.spread);
+      const x = state.core.x + Math.cos(angle) * reach;
+      const y = state.core.y + Math.sin(angle) * reach;
+      spawnEnemy(state, kind, x, y, false);
+    }
   }
   state.set.tier = set.tiers.length;
   state.set.segment = 'drop';

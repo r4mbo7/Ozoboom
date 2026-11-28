@@ -2,6 +2,7 @@ import { Graphics, Sprite, Texture } from 'pixi.js';
 import { TICKS_PER_BEAT } from '../shared/tempo';
 import type { SimEvent, SimState, SpeakerState } from '../sim/state';
 import type { Family, RenderContext, SpeakerLook } from './context';
+import { type CableSignal, cableMusic, addSignal, traceSignal } from './cable-signal';
 import type { Frame } from './frame';
 import { easeOutQuad } from './motion';
 import { mixColor } from './palette';
@@ -41,6 +42,7 @@ interface SpeakerView extends LedView {
   readonly tail: readonly Sprite[];
   readonly marks: readonly Sprite[];
   readonly waves: Graphics;
+  readonly signal: CableSignal;
   cableKey: string;
   wavePhase: number;
 }
@@ -82,6 +84,7 @@ export function createSpeakers(ctx: RenderContext): Family {
         tail: Array.from({ length: BOLT_TAIL }, () => add(layers.fx, t.halo)),
         marks,
         waves,
+        signal: addSignal(cable, t.signals),
         cableKey: '',
         ledKey: '',
         wavePhase: Number.NaN,
@@ -102,7 +105,7 @@ export function createSpeakers(ctx: RenderContext): Family {
       );
       view.cable.clear();
       view.cableGlow.clear();
-      view.leds.visible = view.standby.visible = false;
+      view.leds.visible = view.standby.visible = view.signal.rope.visible = false;
       view.ledKey = '';
       view.waves.clear();
       view.cableKey = '';
@@ -207,6 +210,7 @@ export function createSpeakers(ctx: RenderContext): Family {
     update(state: SimState, _alpha: number, frame: Frame): void {
       views.begin();
       const speakers = state.speakers ?? [];
+      const music = cableMusic(ctx.options.score, state, frame);
       const looks = speakers.length > 0 ? lookup(ctx.speakerLooks, state.setId, 'set') : null;
       for (const [index, speaker] of speakers.entries()) {
         const look = lookup(looks ?? NO_LOOKS, speaker.id, 'speaker');
@@ -225,10 +229,12 @@ export function createSpeakers(ctx: RenderContext): Family {
         const y = speaker.y + (shiver ? Math.cos(frame.now * 3.1) * 1.1 : 0);
 
         drawCable(view, speaker, state);
+        const traced = traceSignal(view.signal, speaker, state, lit ? music : null, color, frame);
         setTint(view.cable, lit ? color : off);
+        view.cable.visible = !traced;
         view.cable.alpha = lit ? 0.85 + 0.15 * pulse : 0.55;
         setTint(view.cableGlow, color);
-        view.cableGlow.visible = lit;
+        view.cableGlow.visible = lit && !traced;
         view.cableGlow.alpha = (0.18 + 0.2 * pulse) * light.haloAlpha;
 
         setTint(view.zone, lit ? color : mixColor(off, color, STANDBY_ZONE));

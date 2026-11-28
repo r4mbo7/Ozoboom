@@ -1,3 +1,4 @@
+import type { TrackScore } from '../shared/track-score';
 import type { EntityId, PlayerId, SimState, Vec2 } from '../sim/state';
 
 // The dash: its arc at the player's feet kicks on every beat, its key under them ('' on touch, where
@@ -46,6 +47,9 @@ export interface RenderOptions {
   resumesAt?: number | null;
   // The entry the run opens on, kept a bar past its landing for the landing's effects; null otherwise.
   entry?: StageEntry | null;
+  // What `pnpm sounds` measured of the track played, for the map to read (K1 of
+  // docs/plans/main-stage-music.md); absent or null, the map reads a stand-in on the clock.
+  score?: TrackScore | null;
 }
 
 // The scene of a weapon on its card, painted before each image; `viewHeight` is in world units.

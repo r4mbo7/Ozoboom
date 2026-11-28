@@ -11,6 +11,7 @@ import {
 } from '../feedback';
 import type { OnlineMeta } from '../feedback/report';
 import { TRACKS } from '../data/tracks';
+import { playedSets } from '../data/played-sets';
 import type { GameContent, SetDefinition } from '../data/types';
 import { createInputHub } from '../input/hub';
 import { navigatorGamepads } from '../input/gamepad';
@@ -51,6 +52,7 @@ import { createDefeatFade } from './defeat-fade';
 import { createDialogs } from './dialogs';
 import { createFpsMeter } from './fps';
 import { createGameSound } from './game-audio';
+import { createStageScores } from './stage-score';
 import { createFixedStepLoop } from './loop';
 import { watchPageLeave } from './page-leave';
 import { choiceCallbacks } from './choices';
@@ -180,6 +182,9 @@ export async function startGame(
     },
   );
   const stillness = createStillness();
+  const stageScores = createStageScores(renderer, (setId) =>
+    playedSets(content).find((candidate) => candidate.id === setId),
+  );
   let stageSize = { width: stage.clientWidth, height: stage.clientHeight };
   const hub = createInputHub(stage, keys, names);
   const { audio, landings } = createGameSound(
@@ -689,6 +694,7 @@ export async function startGame(
     board?.leave();
     void audio.start();
     audio.setTrack(trackOf(TRACKS, trackId));
+    stageScores.begin(trackId);
     settings.remember('trackId', trackId);
     landings.begin(
       match,
@@ -1059,6 +1065,7 @@ export async function startGame(
     }
     const start = performance.now();
     weaponScenes.frame(start, prefs.calmMode || prefersCalmMode(), session.frame);
+    stageScores.frame(session.frame);
     renderer.render(
       session.frame,
       alpha,

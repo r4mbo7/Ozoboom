@@ -1,4 +1,5 @@
 import type { ScaleName } from '../data/scales';
+import type { LoopScore, StemScore } from '../shared/track-score';
 
 // What `pnpm sounds` measured of a file placed on a slot; the game derives its gain from them.
 interface MeasuredFile {
@@ -59,4 +60,11 @@ export interface SoundFiles {
   readonly silent?: readonly string[];
   readonly keys?: Readonly<Record<string, TrackKey>>;
   readonly dangers?: Readonly<Record<string, DangerCurve>>;
+}
+
+// By slot id, what `pnpm sounds` measured of each loop, opening and stem for the map: absent in the
+// demo.
+export interface SoundScores {
+  readonly loops?: Readonly<Record<string, LoopScore>>;
+  readonly stems?: Readonly<Record<string, StemScore>>;
 }

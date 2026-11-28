@@ -32,8 +32,9 @@ export interface StageLook {
 // Drawn once per arena and seed, white, then tinted with the hour: only the light moves on it.
 export function createGround(ctx: RenderContext): Family {
   const parent = ctx.layers.ground;
+  const lake = createLake(ctx, parent);
   const grounds = new Map<DecorId, Ground>([
-    [LAKE_DECOR, createLake(ctx, parent)],
+    [LAKE_DECOR, lake],
     ...FULL_LOOKS.map((look): [DecorId, Ground] => [look.decor, look.ground(parent)]),
   ]);
   const fireflies = createFireflies(ctx, parent);
@@ -99,7 +100,7 @@ export function createGround(ctx: RenderContext): Family {
         layer.alpha = near;
       }
       ground.update?.(state, frame);
-      fireflies.update(frame);
+      fireflies.update(frame, decor === LAKE_DECOR ? lake.wake() : undefined);
     },
     destroy(): void {
       parent.destroy({ children: true });

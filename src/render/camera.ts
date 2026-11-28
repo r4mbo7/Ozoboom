@@ -161,21 +161,39 @@ export interface EdgeMarker {
   angle: number;
 }
 
-export function edgeMarker(camera: Camera, point: Vec2, inset: number, out: EdgeMarker): boolean {
+// How far in from each edge of the screen a marker sits, in screen pixels.
+export interface Insets {
+  readonly top: number;
+  readonly bottom: number;
+  readonly side: number;
+}
+
+// False when `point` is on screen; else where the line toward it leaves the inset frame.
+export function edgeMarker(
+  camera: Camera,
+  point: Vec2,
+  inset: number | Insets,
+  out: EdgeMarker,
+): boolean {
   const { screenWidth, screenHeight, scale } = camera;
   const x = (point.x - camera.centerX) * scale + screenWidth / 2;
   const y = (point.y - camera.centerY) * scale + screenHeight / 2;
   if (x >= 0 && x <= screenWidth && y >= 0 && y <= screenHeight) {
     return false;
   }
-  const dx = x - screenWidth / 2;
-  const dy = y - screenHeight / 2;
+  const top = typeof inset === 'number' ? inset : inset.top;
+  const bottom = typeof inset === 'number' ? inset : inset.bottom;
+  const side = typeof inset === 'number' ? inset : inset.side;
+  const centerX = screenWidth / 2;
+  const centerY = (top + screenHeight - bottom) / 2;
+  const dx = x - centerX;
+  const dy = y - centerY;
   const reach = Math.min(
-    dx === 0 ? Infinity : (screenWidth / 2 - inset) / Math.abs(dx),
-    dy === 0 ? Infinity : (screenHeight / 2 - inset) / Math.abs(dy),
+    dx === 0 ? Infinity : (centerX - side) / Math.abs(dx),
+    dy === 0 ? Infinity : (screenHeight - top - bottom) / 2 / Math.abs(dy),
   );
-  out.x = screenWidth / 2 + dx * reach;
-  out.y = screenHeight / 2 + dy * reach;
+  out.x = centerX + dx * reach;
+  out.y = centerY + dy * reach;
   out.angle = Math.atan2(dy, dx);
   return true;
 }

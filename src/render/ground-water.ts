@@ -1,17 +1,22 @@
 import { Graphics, type Container, type Sprite } from 'pixi.js';
 import { nextFloat, seedRng } from '../shared/prng';
-import { lerp } from '../shared/scalar';
+import { clamp01, frac, lerp, smoothstep } from '../shared/scalar';
 import type { SimState } from '../sim/state';
 import type { RenderContext } from './context';
 import type { Frame } from './frame';
 import { shoreAt } from '../sim/shore';
 import { LAKE_SKY_MIX, type Layout, SKY_REACH } from './ground-layout';
+import type { WakePose } from './ground-wake';
 import { type PixiPalette, mixColor } from './palette';
 import { add, lookup, setTint } from './util';
 
 const WHITE = 0xffffff;
 const REFLECT_REACH = 240;
 const REFLECTED_PLAYERS = 4;
+// At the drop, copies of the shore drift this far into the lake, one leaving every 4/3 beats.
+const ECHOES = 3;
+const ECHO_DRIFT = 125;
+const ECHO_BEATS = 4;
 
 export function lakeTint(palette: PixiPalette): number {
   return mixColor(palette.turquoise, palette.solClair, LAKE_SKY_MIX);
@@ -21,8 +26,11 @@ export function createWater(ctx: RenderContext, parent: Container) {
   const { textures: t } = ctx;
   const lake = new Graphics();
   const ripples = new Graphics();
+  const echoes = Array.from({ length: ECHOES }, () => new Graphics());
   const shore = new Graphics();
-  parent.addChild(lake, ripples, shore);
+  const shoreLight = new Graphics();
+  parent.addChild(lake, ripples, ...echoes, shore, shoreLight);
+  const lines = [shore, ...echoes, shoreLight];
   const playerReflections: Sprite[] = [];
   for (let index = 0; index < REFLECTED_PLAYERS; index += 1) {
     playerReflections.push(add(parent, t.players.shoulders));
@@ -46,6 +54,10 @@ export function createWater(ctx: RenderContext, parent: Container) {
         .fill(WHITE);
       shore.clear().poly(contour, false).stroke({ width: 14, color: WHITE, alpha: 0.18 });
       shore.poly(contour, false).stroke({ width: 3, color: WHITE, alpha: 0.7 });
+      shoreLight.clear().poly(contour, false).stroke({ width: 3, color: WHITE });
+      for (const echo of echoes) {
+        echo.clear().poly(contour, false).stroke({ width: 1, color: WHITE });
+      }
       ripples.clear();
       const rng = seedRng((seed + 31) >>> 0);
       for (let index = 0; index < 18; index += 1) {
@@ -63,8 +75,31 @@ export function createWater(ctx: RenderContext, parent: Container) {
       lake.tint = lakeTint(palette);
       lake.alpha = 0.92;
       shore.tint = palette.turquoise;
+      for (const piece of [...echoes, shoreLight]) {
+        piece.tint = palette.turquoise;
+      }
       ripples.tint = palette.texte;
       ripples.alpha = 0.3;
+    },
+    // The ground's colour at the break and the drop (#542), over the tints of the hour.
+    shade(water: number, line: number, ripple: number): void {
+      setTint(lake, water);
+      setTint(ripples, ripple);
+      for (const piece of lines) {
+        setTint(piece, line);
+      }
+    },
+    // The shore keeps its drawn shape: its copies slide out and it brightens with the lows.
+    wake({ strength, lows, beats }: WakePose): void {
+      const swell = strength * lows;
+      shoreLight.alpha = 0.35 * swell;
+      shoreLight.visible = swell > 0;
+      echoes.forEach((echo, index) => {
+        const out = frac(beats / ECHO_BEATS + index / ECHOES);
+        echo.x = -ECHO_DRIFT * out;
+        echo.alpha = smoothstep(clamp01(out / 0.2)) * (1 - out) * (0.05 + 0.3 * lows) * strength;
+        echo.visible = echo.alpha > 0.002;
+      });
     },
     update(state: SimState, frame: Frame): void {
       if (layout === null) {

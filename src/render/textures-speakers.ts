@@ -1,3 +1,4 @@
+import { signalStrips } from './cable-signal';
 import {
   SHADE_DEEP,
   TAU,
@@ -15,6 +16,8 @@ export interface SpeakerShapes {
   readonly speakers: Readonly<Record<string, Shape>>;
   readonly zone: Shape;
   readonly sweep: Shape;
+  // The strip each speaker's cable trace is laid with, as high as its line and halo.
+  readonly signals: Readonly<Record<string, Shape>>;
 }
 
 const SWEEP_LENGTH = 128;
@@ -274,5 +277,6 @@ export function createSpeakerShapes(): SpeakerShapes {
       ctx.closePath();
       ctx.fill();
     }),
+    signals: signalStrips(),
   };
 }
