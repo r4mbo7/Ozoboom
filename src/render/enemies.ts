@@ -10,7 +10,7 @@ import { type Swimmer, createSwim, dryLand, paintWake } from './enemy-swim';
 import { type Face, picker, warnUnknown } from './faces';
 import { frontGlintOf, glintAlpha, glintStart, placeGlint } from './front-glint';
 import { type Frame, createFrame } from './frame';
-import { blinkLit } from './motion';
+import { blinkTwiceLit } from './motion';
 import { type PixiPalette, mixColor } from './palette';
 import { Tosses } from './tossed';
 import { add, byId, hide, keepIn, setTint } from './util';
@@ -49,7 +49,7 @@ interface EnemyView {
   radius: number;
   holdUntil: number;
   boss: boolean;
-  blinkUntil: number;
+  blinkFrom: number;
   glint: Sprite | null;
   glintStart: number;
   readonly swimmer: Swimmer;
@@ -59,7 +59,7 @@ interface EnemyView {
 export type PoseOf = (id: EntityId) => EnemyPose | undefined;
 
 export interface EnemiesFamily extends Family {
-  blink(id: number, untilTick: number): void;
+  blink(id: number, fromTick: number): void;
   hold(id: number, untilTick: number): void;
   poseOf(id: number): EnemyPose | undefined;
   burst(x: number, y: number, id: number, frame: Frame): void;
@@ -93,7 +93,7 @@ export function createEnemies(ctx: RenderContext): EnemiesFamily {
       radius: 1,
       holdUntil: Number.NEGATIVE_INFINITY,
       boss: false,
-      blinkUntil: Number.NEGATIVE_INFINITY,
+      blinkFrom: Number.NEGATIVE_INFINITY,
       glint: null,
       glintStart: Number.NEGATIVE_INFINITY,
       swimmer: dryLand(),
@@ -101,7 +101,7 @@ export function createEnemies(ctx: RenderContext): EnemiesFamily {
     }),
     (view) => {
       swim.forget(view.swimmer);
-      view.blinkUntil = view.glintStart = view.holdUntil = Number.NEGATIVE_INFINITY;
+      view.blinkFrom = view.glintStart = view.holdUntil = Number.NEGATIVE_INFINITY;
       hide(view.sprite, ...(view.zs ?? []));
       if (view.glint !== null) {
         view.glint.visible = false;
@@ -154,10 +154,10 @@ export function createEnemies(ctx: RenderContext): EnemiesFamily {
   };
 
   return {
-    blink(id: number, untilTick: number): void {
+    blink(id: number, fromTick: number): void {
       const view = views.peek(id);
       if (view !== undefined) {
-        view.blinkUntil = Math.max(view.blinkUntil, untilTick);
+        view.blinkFrom = fromTick;
       }
     },
     hold(id: number, untilTick: number): void {
@@ -201,7 +201,7 @@ export function createEnemies(ctx: RenderContext): EnemiesFamily {
         const tint = down ? downTint : tintOf(palette, mask.face);
         setTint(
           sprite,
-          blinkLit(frame.now, view.blinkUntil, calm)
+          blinkTwiceLit(frame.now, view.blinkFrom, calm)
             ? mixColor(tint, palette.or, calm ? BLINK_MIX.calm : BLINK_MIX.normal)
             : tint,
         );

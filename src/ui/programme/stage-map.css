@@ -85,7 +85,8 @@
 .ui-programme__stop-name {
   /* Clear of the selected medallion's ring. */
   margin-top: 2.6cqw;
-  color: var(--or);
+  /* In the guide's ink, dark by day and light by night: gold has no shade that reads on the green. */
+  color: var(--texte);
   font-family: var(--font-title);
   font-size: 3.6cqw;
   font-weight: 900;
@@ -93,17 +94,14 @@
   text-align: center;
   white-space: nowrap;
   text-shadow:
-    0 0 0.4cqw #0a1228,
-    0 0 0.8cqw #0a1228,
-    0 0.3cqw 0.6cqw #0a1228;
+    0 0 0.5cqw color-mix(in srgb, var(--sol-clair) 60%, transparent),
+    0 0 1cqw color-mix(in srgb, var(--sol-clair) 35%, transparent);
 }
 
 .ui-programme__stop[aria-current] .ui-programme__stop-name {
-  color: color-mix(in srgb, var(--or) 40%, #fff3d0);
   text-shadow:
-    0 0 0.4cqw #0a1228,
-    0 0 0.8cqw #0a1228,
-    0 0 calc(3cqw * var(--ui-halo)) color-mix(in srgb, var(--or) 60%, transparent);
+    0 0 0.5cqw color-mix(in srgb, var(--sol-clair) 80%, transparent),
+    0 0 calc(3cqw * var(--ui-halo)) color-mix(in srgb, var(--turquoise) 70%, transparent);
 }
 
 .ui-programme__stop[data-locked='true'] .ui-programme__medallion {

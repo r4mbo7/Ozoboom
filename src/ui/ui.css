@@ -1893,7 +1893,7 @@ svg.ui-title__moon-glint {
 }
 
 .ui-stats__gain {
-  color: var(--gain);
+  color: color-mix(in srgb, var(--gain) 75%, var(--texte));
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
@@ -1979,7 +1979,7 @@ svg.ui-title__moon-glint {
 
 .ui-stats__specialname {
   overflow: hidden;
-  color: var(--who);
+  color: color-mix(in srgb, var(--who) 75%, var(--texte));
   font-size: 18px;
   font-weight: 800;
   line-height: 1.15;
@@ -2012,6 +2012,11 @@ svg.ui-title__moon-glint {
 .ui-stats__level {
   color: var(--texte);
   font-weight: 800;
+}
+
+/* Only where the props read as a table. */
+.ui-stats__propshead {
+  display: none;
 }
 
 .ui-stats__prop[data-lit] {
@@ -2119,6 +2124,155 @@ svg.ui-title__moon-glint {
   row-gap: 4px;
 }
 
+/* Two panels: the sheet lies on the panel with no frame of its own, the special set apart by a line in
+   the player's colour, the props a row of text. */
+.ui-offers__panels[data-count='2'] .ui-offer__aim {
+  margin-bottom: calc(8 * var(--panel-unit));
+}
+
+.ui-offers__panels[data-count='2'] .ui-stats--panel {
+  padding: calc(10 * var(--panel-unit)) calc(26 * var(--panel-unit)) 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__special {
+  margin-block-start: 0;
+  padding: calc(12 * var(--panel-unit)) 0 0;
+  border: 0;
+  border-top: 1.5px solid color-mix(in srgb, var(--who) 45%, transparent);
+  border-radius: 0;
+  background: none;
+}
+
+/* Stacked, the props a row of text; a lit one's highlight keeps room around its letters. */
+.ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__props {
+  justify-content: flex-start;
+  gap: calc(4 * var(--panel-unit)) calc(10 * var(--panel-unit));
+}
+
+.ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__prop {
+  padding: calc(2 * var(--panel-unit)) calc(8 * var(--panel-unit));
+  border: 0;
+}
+
+/* Side by side, the panels stand as tall as their cards: one column at the cards' type. Stacked, they
+   keep the two columns, which the cards' height holds. */
+@media (min-width: 1101px) {
+  /* The props as a table under their heading, as the special: one row each, the name, then the level and
+     the hit aligned in their columns; the row the card raises lit like the special's. */
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__props {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+    gap: calc(6 * var(--panel-unit)) calc(32 * var(--panel-unit));
+    padding-top: calc(12 * var(--panel-unit));
+    border-top: 1.5px solid color-mix(in srgb, var(--who) 45%, transparent);
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__propshead {
+    display: block;
+    grid-column: 1 / -1;
+    color: var(--ui-muted);
+    font-size: calc(14 * var(--panel-unit));
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__prop {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+    max-width: none;
+    margin: calc(-3 * var(--panel-unit)) calc(-10 * var(--panel-unit));
+    padding: calc(3 * var(--panel-unit)) calc(10 * var(--panel-unit));
+    border: 0;
+    border-radius: calc(12 * var(--panel-unit));
+    color: var(--texte);
+    font-size: calc(16 * var(--panel-unit));
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__prop[data-lit] {
+    box-shadow:
+      inset 0 0 0 2px var(--lit),
+      0 0 calc(22px * var(--ui-halo)) color-mix(in srgb, var(--lit) 35%, transparent);
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__level {
+    justify-self: end;
+    color: var(--ui-muted);
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__hit {
+    justify-self: end;
+    font-weight: 700;
+  }
+
+  /* The sheet keeps a column's width; the card named above it keeps the panel's, for its note. */
+  .ui-offers__panels[data-count='2'] .ui-offer__stats {
+    width: 100%;
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-offer__sheets {
+    width: min(100%, calc(470 * var(--panel-unit)));
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-offer__aim {
+    font-size: calc(15 * var(--panel-unit));
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-stats--panel {
+    display: flex;
+    gap: calc(14 * var(--panel-unit));
+    max-width: none;
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__rows {
+    grid-template-columns:
+      max-content minmax(0, 1fr) max-content
+      minmax(calc(44 * var(--panel-unit)), max-content);
+    align-self: stretch;
+    gap: calc(9 * var(--panel-unit)) calc(14 * var(--panel-unit));
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__label {
+    font-size: calc(16 * var(--panel-unit));
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__value {
+    font-size: calc(18 * var(--panel-unit));
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__gain {
+    font-size: calc(14 * var(--panel-unit));
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__step {
+    height: calc(10 * var(--panel-unit));
+  }
+
+  .ui-offers__panels[data-count='2']
+    .ui-stats--panel
+    :is(.ui-stats__specialrows, .ui-stats__specialrow) {
+    display: grid;
+  }
+
+  /* In the grid, an empty name still holds its column: the next rows' cells stay under the first's. */
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__specialname:empty {
+    display: block;
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__specialhead {
+    font-size: calc(14 * var(--panel-unit));
+  }
+
+  .ui-offers__panels[data-count='2'] .ui-stats--panel .ui-stats__specialname {
+    font-size: calc(20 * var(--panel-unit));
+  }
+}
+
 /* A player alone on a tall screen: one column, as the cards stand tall. */
 @media (min-height: 801px) {
   .ui-offers__panels:not([data-multi]) .ui-offer__stats {
@@ -2146,6 +2300,10 @@ svg.ui-title__moon-glint {
 
   .ui-offers__panels:not([data-multi]) .ui-stats--panel .ui-stats__specialrow {
     display: grid;
+  }
+
+  .ui-offers__panels:not([data-multi]) .ui-stats--panel .ui-stats__specialname:empty {
+    display: block;
   }
 
   .ui-offers__panels:not([data-multi]) .ui-stats--panel .ui-stats__rows {
@@ -6047,6 +6205,8 @@ svg.ui-title__moon-glint {
 /* The offer keeps clear of the bar it shows its places in, its cards' heads giving up the room. */
 .ui-upgrade:has(.ui-offer[data-bar]) {
   --bar-room: 116px;
+  /* The room's air above the bar, which the players awaited centre over too. */
+  --under-reach: 30px;
 
   padding-bottom: var(--bar-room);
 }
@@ -6381,6 +6541,9 @@ svg.ui-title__moon-glint {
 }
 
 .ui-upgrade {
+  /* How far below its padding box the room under the panels runs: to the screen's edge. */
+  --under-reach: 32px;
+
   animation: ui-veil var(--beat) ease-out;
 }
 
@@ -6558,7 +6721,7 @@ svg.ui-title__moon-glint {
   align-self: end;
   justify-self: center;
   padding-bottom: calc(3 * var(--card-unit));
-  color: color-mix(in srgb, var(--family) 80%, var(--texte));
+  color: color-mix(in srgb, var(--family) 45%, var(--texte));
   font-size: calc(11 * var(--card-unit));
   font-weight: 800;
   line-height: 1;
@@ -8552,8 +8715,12 @@ svg.ui-title__moon-glint {
     font-size: calc(15 * var(--panel-unit));
   }
 
-  .ui-offers__panels[data-multi] :is(.ui-hint__part, .ui-hint__keys) {
+  .ui-offers__panels[data-multi] :is(.ui-hint__part, .ui-hint__keys, .ui-offer__toggle) {
     gap: calc(6 * var(--panel-unit));
+  }
+
+  .ui-offers__panels[data-multi] .ui-offer__toggle {
+    font-size: calc(15 * var(--panel-unit));
   }
 
   .ui-offers__panels[data-multi] .ui-key {
@@ -8968,14 +9135,9 @@ svg.ui-title__moon-glint {
   visibility: hidden;
 }
 
-/* The stats walk no card: the hints go, and with two panels, whose pill waits in a corner, the row
-   keeps their height. */
-.ui-offers__panels:not([data-count='2']) .ui-offer[data-view='stats'] .ui-hint {
+/* The stats walk no card: the hints go, the key back to the cards stays. */
+.ui-offer[data-view='stats'] .ui-hint {
   display: none;
-}
-
-.ui-offers__panels[data-count='2'] .ui-offer[data-view='stats'] .ui-hint {
-  visibility: hidden;
 }
 
 .ui-offer__foot {
@@ -8986,19 +9148,16 @@ svg.ui-title__moon-glint {
   gap: 8px 24px;
 }
 
-/* The pill that turns the panel between its cards and the player's stats, with its key cap; a little
-   taller than the hint's key caps, it does not grow their row. */
+/* Turns the panel between its cards and the player's stats: one more hint, its key cap beside its
+   label, which stays bold as the action it is. */
 .ui-offer__toggle {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  margin-block: -3px;
-  padding: 4px 14px 4px 5px;
-  border: 1.5px solid color-mix(in srgb, var(--turquoise) 55%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--turquoise) 12%, transparent);
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--texte);
   font: inherit;
   font-size: 15px;
@@ -9006,8 +9165,14 @@ svg.ui-title__moon-glint {
   cursor: pointer;
 }
 
+/* No key to show, on a touch screen: a pill to tap, a little taller than the hint's key caps. */
 .ui-offer__toggle:not(:has(.ui-key)) {
-  padding-inline-start: 14px;
+  min-height: 36px;
+  margin-block: -3px;
+  padding: 4px 14px;
+  border: 1.5px solid color-mix(in srgb, var(--turquoise) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--turquoise) 12%, transparent);
 }
 
 /* A screen with no room for the hints, or a touch screen, which shows none: the pill waits in the top
@@ -9037,8 +9202,13 @@ svg.ui-title__moon-glint {
 }
 
 .ui-offer__toggle:hover {
+  color: var(--turquoise);
+}
+
+.ui-offer__toggle:not(:has(.ui-key)):hover {
   border-color: var(--turquoise);
   background: color-mix(in srgb, var(--turquoise) 22%, transparent);
+  color: var(--texte);
 }
 
 /* The cards and the stats stack in one cell: the box keeps the taller's height in both views, so that
@@ -9170,15 +9340,6 @@ svg.ui-title__moon-glint {
   gap: calc(20 * var(--panel-unit));
 }
 
-/* Two panels: the pill mirrors the places in the panel's other top corner, the reroll and the hints
-   keeping their row. */
-.ui-offers__panels[data-count='2'] .ui-offer__toggle {
-  position: absolute;
-  top: calc(12 * var(--panel-unit));
-  inset-inline-start: calc(16 * var(--panel-unit));
-  margin: 0;
-}
-
 .ui-offers__panels[data-multi] .ui-reroll {
   flex: none;
   order: -1;
@@ -9188,6 +9349,29 @@ svg.ui-title__moon-glint {
   border-width: 2px;
   background: color-mix(in srgb, var(--or) 20%, var(--sol));
   font-size: calc(15 * var(--panel-unit));
+}
+
+/* Two panels: the row under the cards holds the hints and the key to the stats, the reroll mirrors the
+   places in the panel's other top corner. */
+.ui-offers__panels[data-count='2'] .ui-reroll {
+  position: absolute;
+  top: calc(12 * var(--panel-unit));
+  inset-inline-start: calc(16 * var(--panel-unit));
+  padding: calc(3 * var(--panel-unit)) calc(5 * var(--panel-unit)) calc(3 * var(--panel-unit))
+    calc(12 * var(--panel-unit));
+  font-size: calc(14 * var(--panel-unit));
+}
+
+/* As tall as the places opposite: the focused card's lift stays clear of it. */
+.ui-offers__panels[data-count='2'][data-multi] .ui-reroll__count {
+  min-width: calc(22 * var(--panel-unit));
+  height: calc(22 * var(--panel-unit));
+  font-size: calc(13 * var(--panel-unit));
+}
+
+.ui-offers__panels[data-count='2'][data-multi] .ui-reroll__die {
+  width: calc(18 * var(--panel-unit));
+  height: calc(18 * var(--panel-unit));
 }
 
 .ui-offers__panels[data-multi] .ui-reroll__die {
@@ -9217,10 +9401,12 @@ svg.ui-title__moon-glint {
 }
 
 .ui-offers__panels:is([data-count='3'], [data-count='4']) .ui-offer__toggle {
-  min-height: 0;
-  padding: calc(3 * var(--panel-unit)) calc(11 * var(--panel-unit)) calc(3 * var(--panel-unit))
-    calc(4 * var(--panel-unit));
   font-size: calc(12 * var(--panel-unit));
+}
+
+.ui-offers__panels:is([data-count='3'], [data-count='4']) .ui-offer__toggle:not(:has(.ui-key)) {
+  min-height: 0;
+  padding: calc(3 * var(--panel-unit)) calc(11 * var(--panel-unit));
 }
 
 .ui-offers__panels:is([data-count='3'], [data-count='4']) .ui-reroll__die {
@@ -9313,24 +9499,73 @@ svg.ui-title__moon-glint {
     0 0 calc(22px * var(--ui-halo)) color-mix(in srgb, var(--or) 60%, transparent);
 }
 
-.ui-offers__remote {
+.ui-offers__under {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   gap: 10px;
 }
 
+/* The chips already name the players awaited: the sentence is read, not shown. */
+.ui-offers__under:has(> .ui-offers__remote:not([hidden])) > .ui-offers__wait {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* No one awaited: the row takes no room, nor a gap of the column. */
+.ui-offers__under:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+/* One panel, or two side by side: the panels hold the middle of the screen, the players awaited the
+   middle of the room under them. */
+@media (min-height: 521px) {
+  /* The rooms above and below meet the panels, the gap would push the players awaited down. */
+  .ui-offers:has(> .ui-offers__panels:is(:not([data-multi]), [data-count='2'])) {
+    align-self: stretch;
+    gap: 0;
+  }
+
+  .ui-offers:has(> .ui-offers__panels:is(:not([data-multi]), [data-count='2']))::before {
+    content: '';
+    flex: 1;
+  }
+
+  .ui-offers:has(> .ui-offers__panels:is(:not([data-multi]), [data-count='2']))
+    > .ui-offers__under {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    /* The room runs on past the padding box: its middle is half that further down. Moved, not laid
+       out, the row never makes a short screen scroll. */
+    translate: 0 calc(var(--under-reach) / 2);
+  }
+}
+
+.ui-offers__remote {
+  --chip-unit: clamp(1px, min(100vw / 1280, 100vh / 720), 2px);
+
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(12 * var(--chip-unit));
+}
+
+/* At the size of the players' names over their panels. */
 .ui-offers__chip {
   --who: var(--or);
 
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 16px;
-  border: 1px solid var(--ui-line);
+  gap: calc(10 * var(--chip-unit));
+  padding: calc(9 * var(--chip-unit)) calc(24 * var(--chip-unit));
+  border: 1px solid color-mix(in srgb, var(--who) 45%, var(--ui-line));
   border-radius: 999px;
   background: var(--ui-panel);
-  font-size: 15px;
+  font-size: calc(17 * var(--chip-unit));
   font-weight: 700;
 }
 
@@ -9342,8 +9577,8 @@ svg.ui-title__moon-glint {
 
 .ui-offers__mark {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: calc(22 * var(--chip-unit));
+  height: calc(22 * var(--chip-unit));
   color: color-mix(in srgb, var(--who) 80%, var(--texte));
 }
 
@@ -10891,11 +11126,11 @@ svg.ui-title__moon-glint {
   }
 
   /* Online, the row of chips under the cards is paid for with their margins. */
-  .ui-offers:has(> .ui-offers__remote:not([hidden])) {
+  .ui-offers:has(> .ui-offers__under > .ui-offers__remote:not([hidden])) {
     gap: 4px;
   }
 
-  .ui-offers:has(> .ui-offers__remote:not([hidden])) .ui-cards {
+  .ui-offers:has(> .ui-offers__under > .ui-offers__remote:not([hidden])) .ui-cards {
     margin-block: 4px;
   }
 
@@ -11255,7 +11490,7 @@ svg.ui-title__moon-glint {
 /* Online on a short or upright screen, the chips of the others take the room of the player's own
    name and level: the HUD shows them. */
 @media (max-height: 700px), (orientation: portrait) and (max-width: 1024px) {
-  .ui-offers:has(> .ui-offers__remote:not([hidden]))
+  .ui-offers:has(> .ui-offers__under > .ui-offers__remote:not([hidden]))
     > .ui-offers__panels:not([data-multi])
     :is(.ui-who, .ui-kicker) {
     display: none;
@@ -11265,23 +11500,22 @@ svg.ui-title__moon-glint {
 /* Online, the row of chips under the cards is paid for with their margins: a card name on two
    lines, over a text on two lines, still fits a 720 px window. */
 @media (max-height: 799px) and (min-height: 521px) {
-  .ui-offers:has(> .ui-offers__remote:not([hidden])) {
-    gap: 6px;
-  }
-
-  .ui-offers:has(> .ui-offers__remote:not([hidden])) .ui-cards {
+  .ui-offers:has(> .ui-offers__under > .ui-offers__remote:not([hidden])) .ui-cards {
     margin-block: 12px;
   }
 }
 
 @media (max-height: 700px) and (min-height: 521px) {
   .ui-upgrade {
+    --under-reach: 16px;
+
     padding-block: 16px;
   }
 
   /* No room left for the hints: the focused card says what a press does. */
   .ui-upgrade:has(.ui-offer[data-bar]) {
     --bar-room: 88px;
+    --under-reach: 0px;
   }
 
   .ui-upgrade:has(.ui-offer[data-bar]) .ui-upgrade__body {
@@ -11621,7 +11855,7 @@ svg.ui-title__moon-glint {
     pointer-events: auto;
   }
 
-  .ui-offer[data-bar] .ui-offer__toggle {
+  .ui-offer[data-bar] .ui-offer__toggle:not(:has(.ui-key)) {
     background: color-mix(in srgb, var(--turquoise) 14%, var(--sol));
   }
 

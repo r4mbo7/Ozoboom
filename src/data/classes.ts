@@ -58,7 +58,14 @@ export const CLASSES: readonly ClassDefinition[] = [
       name: 'Charge',
       description: 'You charge, untouchable, and the bad vibes around aim only at you.',
       cooldownTicks: TICKS_PER_BAR,
-      effect: { kind: 'dash', distance: 160, invulnerableTicks: 10, tauntRadius: 180 },
+      effect: {
+        kind: 'dash',
+        distance: 160,
+        windupTicks: 3,
+        slideTicks: 6,
+        invulnerableTicks: 10,
+        tauntRadius: 180,
+      },
     },
   },
   {

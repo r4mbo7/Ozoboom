@@ -5,7 +5,7 @@ import { playerById } from '../damage';
 import { lookup, type ResolvedContent } from '../content';
 import { segmentMusicTicks } from '../lineup';
 import { touches } from '../effects';
-import { clearOfObstacles, type Obstacles } from '../obstacles';
+import { clearOfObstacles, type Obstacles, resolveObstacles } from '../obstacles';
 import { ashore, type Shore } from '../shore';
 import type { BystanderLeaving, BystanderState, SimState } from '../state';
 import { reviveMulOf } from './revive';
@@ -51,11 +51,15 @@ function spawnBystander(
   const { x, y } = clearOfObstacles(edge, definition.radius, obstacles);
   const { core } = state;
   const fraction = WANDER_FRACTION_MIN + nextFloat(state.rng) * WANDER_FRACTION_SPAN;
-  // Players stay on the shore of a lake: a Festivalier comes from the land and stops there.
-  const target = ashore(
-    shore,
-    { x: x + (core.x - x) * fraction, y: y + (core.y - y) * fraction },
+  // Players stay on the shore of a lake and out of the posts: a Festivalier stops where they can reach.
+  const target = clearOfObstacles(
+    ashore(
+      shore,
+      { x: x + (core.x - x) * fraction, y: y + (core.y - y) * fraction },
+      definition.radius,
+    ),
     definition.radius,
+    obstacles,
   );
   const bystander: BystanderState = {
     id: state.nextEntityId,
@@ -76,7 +80,7 @@ function spawnBystander(
 }
 
 function updateBystanders(ctx: StepContext): void {
-  const { state, content } = ctx;
+  const { state, content, obstacles } = ctx;
   const list = state.bystanders;
   if (list === undefined || list.length === 0) {
     return;
@@ -84,7 +88,7 @@ function updateBystanders(ctx: StepContext): void {
   let kept = 0;
   for (const bystander of list) {
     const definition = lookup(content.bystanders, bystander.kind, 'bystander');
-    advance(bystander, definition);
+    advance(bystander, definition, obstacles);
 
     if (touchedByEnemy(state, bystander)) {
       leave(state, bystander, definition.vibesPenalty, 'badVibe');
@@ -115,17 +119,25 @@ function updateBystanders(ctx: StepContext): void {
   list.length = kept;
 }
 
-function advance(bystander: BystanderState, definition: BystanderDefinition): void {
-  const dx = bystander.targetX - bystander.x;
-  const dy = bystander.targetY - bystander.y;
+// A post in the way is slid round as a player slides, or stopped against when walked at dead on.
+function advance(
+  bystander: BystanderState,
+  definition: BystanderDefinition,
+  obstacles: Obstacles,
+): void {
+  const fromX = bystander.x;
+  const fromY = bystander.y;
+  const dx = bystander.targetX - fromX;
+  const dy = bystander.targetY - fromY;
   const distance = Math.sqrt(dx * dx + dy * dy);
   if (distance <= definition.speed) {
     bystander.x = bystander.targetX;
     bystander.y = bystander.targetY;
-    return;
+  } else {
+    bystander.x += (dx / distance) * definition.speed;
+    bystander.y += (dy / distance) * definition.speed;
   }
-  bystander.x += (dx / distance) * definition.speed;
-  bystander.y += (dy / distance) * definition.speed;
+  resolveObstacles(bystander, fromX, fromY, obstacles);
 }
 
 function touchedByEnemy(state: SimState, bystander: BystanderState): boolean {

@@ -67,7 +67,15 @@ export type AttackDefinition = StraightAttack | AuraAttack | FullAttack;
 
 export type SkillEffect =
   | { kind: 'nova'; damage: number; radius: number; knockback: number }
-  | { kind: 'dash'; distance: number; invulnerableTicks: number; tauntRadius?: number }
+  | {
+      kind: 'dash';
+      distance: number;
+      windupTicks: number;
+      slideTicks: number;
+      // Untouchable from the cast to this many ticks past the landing.
+      invulnerableTicks: number;
+      tauntRadius?: number;
+    }
   | { kind: 'healPulse'; amount: number; radius: number; coreRepair: number }
   | OlaEffect
   | FullSkillEffect;
@@ -197,6 +205,8 @@ export interface EnemyDefinition {
   passable?: boolean;
   // A spawn rule sends one at most, and none while one is out, as a bad vibe or as its dancer.
   oneAtATime?: true;
+  // A boss with it joins one round of the boss draw in that many, the seed choosing which; absent, every round.
+  joinsOneBossRoundIn?: number;
 }
 
 export type TrapCadence = 'beat' | 'bar' | 'drop' | 'continuous';

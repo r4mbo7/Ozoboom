@@ -80,18 +80,19 @@ function specialRow(name: string, row: StatsRow): HTMLElement {
 const changeOf = (before: string, after: string | undefined): string =>
   after === undefined || after === before ? before : before === '' ? after : `${before} → ${after}`;
 
+// Each value once, its label around the change: "Lv. 2 → 3", "17 → 23/hit".
 function propChip(prop: StatsProp): HTMLElement {
-  const level = (line: PropLine): string =>
-    line.level === 0 ? '' : t('Lv. {level}', { level: formatNumber(line.level) });
-  const hit = (line: PropLine): string =>
-    line.hit === null ? '' : t('{damage}/hit', { damage: line.hit });
+  const level = (line: PropLine): string => (line.level === 0 ? '' : formatNumber(line.level));
+  const hit = (line: PropLine): string => line.hit ?? '';
   const { after } = prop;
+  const levels = changeOf(level(prop), after && level(after));
+  const hits = changeOf(hit(prop), after && hit(after));
   const node = el('span', 'ui-stats__prop');
   node.toggleAttribute('data-lit', after !== undefined);
   node.append(
     el('span', 'ui-stats__propname', changeOf(prop.name, after?.name)),
-    el('b', 'ui-stats__level', changeOf(level(prop), after && level(after))),
-    el('span', 'ui-stats__hit', changeOf(hit(prop), after && hit(after))),
+    el('b', 'ui-stats__level', levels === '' ? '' : t('Lv. {level}', { level: levels })),
+    el('span', 'ui-stats__hit', hits === '' ? '' : t('{damage}/hit', { damage: hits })),
   );
   return node;
 }
@@ -111,6 +112,8 @@ export function createStatsSheet(size: StatsSheetSize): StatsSheetView {
   const special = el('div', 'ui-stats__special');
   special.append(specialHead, specialRows);
   const props = el('div', 'ui-stats__props');
+  // Shown where the props read as a table, as the special has its own heading.
+  const propsHead = el('p', 'ui-stats__propshead', t('Props'));
   element.append(head, rows, special, props);
   // The panel updates on every frame: the same sheet leaves the page as it is.
   let shown = '';
@@ -139,7 +142,10 @@ export function createStatsSheet(size: StatsSheetSize): StatsSheetView {
           specialRow(index === 0 ? sheet.special.name : '', row),
         ),
       );
-      props.replaceChildren(...sheet.props.map(propChip));
+      props.replaceChildren(
+        ...(sheet.props.length === 0 ? [] : [propsHead]),
+        ...sheet.props.map(propChip),
+      );
     },
   };
 }

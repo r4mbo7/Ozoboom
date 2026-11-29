@@ -1001,7 +1001,10 @@ export function createUpgradeOverlay(host: UpgradeHost): UpgradeOverlay {
   const remoteRow = el('div', 'ui-offers__remote');
   const wait = el('p', 'ui-offers__wait');
   wait.setAttribute('role', 'status');
-  body.append(panelsRow, remoteRow, wait);
+  // Under the panels, centred in the room they leave.
+  const under = el('div', 'ui-offers__under');
+  under.append(remoteRow, wait);
+  body.append(panelsRow, under);
   element.append(body);
 
   const panels = new Map<PlayerId, Panel>();

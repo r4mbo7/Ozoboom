@@ -101,8 +101,8 @@ export function createFamilies(ctx: RenderContext, inset: boolean): Families {
     createStageMarker(ctx),
     createEffects(ctx, (id) => traps.reachOf(id)),
     createHits(ctx, enemies),
-    createClassEffects(ctx, (id, untilTick) => {
-      enemies.blink(id, untilTick);
+    createClassEffects(ctx, (id, fromTick) => {
+      enemies.blink(id, fromTick);
     }),
   ];
   return { families, potion: players.potion };

@@ -1,5 +1,4 @@
 import { type Container, MeshRope, Point, Texture } from 'pixi.js';
-import { MAIN_STAGE } from '../data/sets';
 import { clamp01, smoothstep } from '../shared/scalar';
 import type { Tempo } from '../shared/tempo';
 import type { TrackScore } from '../shared/track-score';
@@ -178,15 +177,13 @@ export function addSignal(cable: Container, strips: Readonly<Record<string, Shap
   return { rope, points, strips };
 }
 
-// What the cables read this frame: the music on the Main stage, out of calm mode; null elsewhere.
+// What the cables read this frame: the music of the stage playing, null in calm mode.
 export function cableMusic(
   score: TrackScore | null | undefined,
   state: SimState,
   frame: Frame,
 ): MusicNow | null {
-  return frame.calm || frame.set.id !== MAIN_STAGE.id
-    ? null
-    : musicAt(score ?? null, frame.set, state.set, state.tick, frame.tempo);
+  return frame.calm ? null : musicAt(score ?? null, frame.set, state.set, state.tick, frame.tempo);
 }
 
 // Runs the stem of a speaker along its cable at the level the score gives it, or the music's mids

@@ -6,14 +6,18 @@ import type { Family, RenderContext } from './context';
 import type { Frame } from './frame';
 import { byId } from './util';
 
+// A ring: past it, the oldest puff of a wake gives its sprite to the newest.
+const DUST_BURSTS = 64;
+
 // Read from the kind of the skill, never from a class identifier.
 export function createClassEffects(
   ctx: RenderContext,
-  blinkEnemy: (id: number, untilTick: number) => void,
+  blinkEnemy: (id: number, fromTick: number) => void,
 ): Family {
   const burster = createBurster(ctx);
   const { bursts } = burster;
-  const charge = createChargeBursts(ctx, burster, blinkEnemy);
+  const dust = createBurster(ctx, DUST_BURSTS, ctx.layers.decor);
+  const charge = createChargeBursts(ctx, burster, dust, blinkEnemy);
   const care = createCareBursts(ctx, burster);
 
   function used(state: SimState, playerId: number, frame: Frame): void {
@@ -23,7 +27,7 @@ export function createClassEffects(
       return;
     }
     if (effect.kind === 'dash') {
-      charge.dashTrail(state, player, effect.distance, frame);
+      charge.crouch(state, player, frame);
     } else if (effect.kind === 'nova') {
       charge.nova(state, player, effect.radius, frame);
     } else if (effect.kind === 'healPulse') {
@@ -33,6 +37,8 @@ export function createClassEffects(
 
   function reset(): void {
     bursts.clear();
+    dust.bursts.clear();
+    charge.reset();
   }
 
   return {
@@ -69,7 +75,9 @@ export function createClassEffects(
       }
     },
     update(state: SimState, alpha: number, frame: Frame): void {
+      charge.wake(state, frame);
       bursts.update(state, alpha, frame);
+      dust.bursts.update(state, alpha, frame);
     },
     reset,
     destroy: reset,

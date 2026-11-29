@@ -19,7 +19,12 @@ export function pushBodies(ctx: StepContext): void {
       continue;
     }
     for (const player of state.players) {
-      if (player.downed || player.dash !== undefined || enemy.clingingTo === player.id) {
+      if (
+        player.downed ||
+        player.dash !== undefined ||
+        player.charging !== undefined ||
+        enemy.clingingTo === player.id
+      ) {
         continue;
       }
       const dx = player.x - enemy.x;

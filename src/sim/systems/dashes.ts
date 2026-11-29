@@ -25,6 +25,7 @@ export function dashes(ctx: StepContext): void {
     const command = commands.get(player.id);
     if (
       (player.dash?.ticksLeft ?? 0) > 0 ||
+      player.charging !== undefined ||
       !command?.actions.some((action) => action.type === 'dash')
     ) {
       continue;

@@ -164,6 +164,16 @@ export interface PlayerState extends Positioned {
   dashBeats?: number;
   // The move of each tick of a dash under way.
   dash?: { dx: number; dy: number; ticksLeft: number };
+  charging?: {
+    dx: number;
+    dy: number;
+    distance: number;
+    elapsed: number;
+    windupTicks: number;
+    slideTicks: number;
+    invulnerableTicks: number;
+    tauntRadius?: number;
+  };
   // The walking velocity, in units per tick, kept between ticks; absent at rest.
   walk?: Vec2;
   // The source of the light offering held.

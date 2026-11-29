@@ -13,8 +13,12 @@ export interface Burster {
   readonly spawn: (frame: Frame, spec: BurstSpec) => void;
 }
 
-export function createBurster(ctx: RenderContext, capacity = BURST_CAPACITY): Burster {
-  const bursts = new Bursts(ctx.layers.fx, capacity, ctx.textures.ring);
+export function createBurster(
+  ctx: RenderContext,
+  capacity = BURST_CAPACITY,
+  parent = ctx.layers.fx,
+): Burster {
+  const bursts = new Bursts(parent, capacity, ctx.textures.ring);
   return {
     bursts,
     tokenOf: (player) => {

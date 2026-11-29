@@ -1,4 +1,5 @@
 import type {
+  EnemyDefinition,
   FusionDefinition,
   Rarity,
   RarityWeights,
@@ -269,17 +270,45 @@ export function drawRelics(
 }
 
 const BOSS_STREAM = 0xb055;
+const BOSS_ROUNDS_STREAM = 0xb0a7;
+
+// Which rounds of the draw each boss joins: one in its joinsOneBossRoundIn, from an offset of the seed.
+function roundMembers(
+  seed: number,
+  bosses: readonly EnemyDefinition[],
+): (round: number) => string[] {
+  const rng = seedRng((seed ^ BOSS_ROUNDS_STREAM) >>> 0);
+  const offsets = bosses.map((boss) =>
+    boss.joinsOneBossRoundIn === undefined ? 0 : nextInt(rng, boss.joinsOneBossRoundIn),
+  );
+  return (round) => {
+    const members = bosses
+      .filter((boss, i) => (round + (offsets[i] ?? 0)) % (boss.joinsOneBossRoundIn ?? 1) === 0)
+      .map((boss) => boss.id);
+    return members.length > 0 ? members : bosses.map((boss) => boss.id);
+  };
+}
 
 // A stream from the seed alone: the game's draws leave the bosses as they are, and the other way round.
 export function drawBoss(seed: number, content: ResolvedContent, drawn: readonly string[]): string {
   const rng = seedRng((seed ^ BOSS_STREAM) >>> 0);
   drawn.forEach(() => nextU32(rng));
-  const pool = [...content.enemies.values()]
-    .filter((enemy) => enemy.behaviour === 'boss')
-    .map((enemy) => enemy.id);
-  const round = drawn.slice(drawn.length - (drawn.length % pool.length));
+  const membersOf = roundMembers(
+    seed,
+    [...content.enemies.values()].filter((enemy) => enemy.behaviour === 'boss'),
+  );
+  let round = 0;
+  let inRound: string[] = [];
+  for (const id of drawn) {
+    inRound.push(id);
+    if (membersOf(round).every((member) => inRound.includes(member))) {
+      round += 1;
+      inRound = [];
+    }
+  }
+  const members = membersOf(round);
   // A new round leaves out the last boss, so that none comes twice in a row.
-  const excluded = round.length > 0 ? round : drawn.slice(-1);
-  const fresh = pool.filter((id) => !excluded.includes(id));
-  return pick(rng, fresh.length > 0 ? fresh : pool);
+  const excluded = inRound.length > 0 ? inRound : drawn.slice(-1);
+  const fresh = members.filter((id) => !excluded.includes(id));
+  return pick(rng, fresh.length > 0 ? fresh : members);
 }

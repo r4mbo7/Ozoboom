@@ -283,7 +283,6 @@ export function destroyTextures(textures: Textures): void {
     ...Object.values(textures.traps),
     ...Object.values(textures.speakers),
     ...Object.values(textures.signals),
-    textures.classFx.trail,
     textures.classFx.mandala,
     ...specialShapes(textures.specials),
   ];

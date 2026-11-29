@@ -37,7 +37,7 @@ export function playerMovement({ state, content, commands, obstacles, shore }: S
     if (aim.x !== 0 || aim.y !== 0) {
       player.aim = turnToward(player.aim, aim, MAX_TURN_PER_TICK);
     }
-    if (holdsItsPlayer(state, player)) {
+    if (holdsItsPlayer(state, player) || player.charging !== undefined) {
       delete player.dash;
       delete player.walk;
       continue;

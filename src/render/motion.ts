@@ -1,4 +1,4 @@
-import { MAIN_TEMPO, TICK_RATE_HZ, TICKS_PER_BEAT, type Tempo } from '../shared/tempo';
+import { MAIN_TEMPO, TICK_RATE_HZ, type Tempo } from '../shared/tempo';
 
 const MAX_FLASHES_PER_SECOND = 3;
 export const MIN_TICKS_BETWEEN_FLASHES = Math.ceil(TICK_RATE_HZ / MAX_FLASHES_PER_SECOND);
@@ -56,12 +56,15 @@ export class FlashLimiter {
   }
 }
 
-export const BLINK_TICKS = 2 * TICKS_PER_BEAT;
+const BLINK_PHASE_TICKS = 3;
+export const BLINK_TWICE_TICKS = 3 * BLINK_PHASE_TICKS;
 
-// Lit half of each beat: 2.4 flashes a second, under the budget of three. Calm mode holds it lit.
-export function blinkLit(now: number, untilTick: number, calm: boolean): boolean {
-  if (now >= untilTick) {
+// Lit, dark, lit from `fromTick`, then gone: two quick flashes, and no more within the second, under the
+// budget of three. Calm mode holds it lit as long.
+export function blinkTwiceLit(now: number, fromTick: number, calm: boolean): boolean {
+  const since = now - fromTick;
+  if (since < 0 || since >= BLINK_TWICE_TICKS) {
     return false;
   }
-  return calm || Math.floor(now / (TICKS_PER_BEAT / 2)) % 2 === 0;
+  return calm || Math.floor(since / BLINK_PHASE_TICKS) % 2 === 0;
 }

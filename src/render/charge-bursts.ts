@@ -3,89 +3,126 @@ import type { PlayerState, SimEvent, SimState } from '../sim/state';
 import type { Burster } from './class-bursts';
 import type { RenderContext } from './context';
 import type { Frame } from './frame';
-import { BLINK_TICKS } from './motion';
-import { TRAIL_HALF_LENGTH } from './textures-class';
-import { byId } from './util';
+import { mixColor } from './palette';
 
-const TRAIL_BODY = 3;
+const DUST = {
+  darken: 0.45,
+  peak: 0.55,
+  wakeTicks: 2.5 * TICKS_PER_BEAT,
+  puffTicks: TICKS_PER_BEAT,
+};
+const WAKE_PUFFS = [
+  { share: 0.25, side: -1 },
+  { share: 0.75, side: 1 },
+] as const;
+const PULL = { ticks: 7, inner: 0.15, peak: 0.85 };
+const BLACK = 0x000000;
 
 export function createChargeBursts(
   ctx: RenderContext,
   { spawn, tokenOf }: Burster,
-  blinkEnemy: (id: number, untilTick: number) => void,
+  dust: Pick<Burster, 'spawn'>,
+  blinkEnemy: (id: number, fromTick: number) => void,
 ) {
   const { textures: t } = ctx;
   const { classFx } = t;
+  const gliding = new Set<number>();
+  let seenTick = Number.NEGATIVE_INFINITY;
 
-  function dashTrail(state: SimState, player: PlayerState, distance: number, frame: Frame): void {
-    const moved = Math.hypot(player.x - player.prevX, player.y - player.prevY);
-    const walked = moved >= distance / 2;
-    const length = walked ? moved : distance;
-    const dirX = walked ? (player.x - player.prevX) / moved : player.aim.x;
-    const dirY = walked ? (player.y - player.prevY) / moved : player.aim.y;
-    const color = frame.palette[tokenOf(player)];
-    const angle = Math.atan2(dirY, dirX);
-    const scale = length / 2 / TRAIL_HALF_LENGTH;
-    const centerX = player.x - (dirX * length) / 2;
-    const centerY = player.y - (dirY * length) / 2;
-    for (const [body, peak, duration, outline] of [
-      [TRAIL_BODY, 0.9, TICKS_PER_BEAT, true],
-      [TRAIL_BODY * 2.2, 0.35, TICKS_PER_BEAT * 1.4, false],
-    ] as const) {
-      spawn(frame, {
-        shape: classFx.trail,
-        now: state.tick,
-        duration,
-        x: centerX,
-        y: centerY,
-        angle,
-        dx: dirX * length * 0.12,
-        dy: dirY * length * 0.12,
-        fromRadius: length / 2,
-        toRadius: length / 2,
-        squash: (player.radius * body) / (32 * scale),
-        tint: color,
-        peak,
-        outline,
-      });
-    }
-    spawn(frame, {
+  function dustColor(player: PlayerState, frame: Frame): number {
+    return mixColor(frame.palette[tokenOf(player)], BLACK, DUST.darken);
+  }
+
+  function puff(
+    frame: Frame,
+    now: number,
+    tint: number,
+    at: { x: number; y: number; radius: number; duration: number },
+  ): void {
+    dust.spawn(frame, {
       shape: t.halo,
-      now: state.tick,
-      duration: TICKS_PER_BEAT / 2,
-      x: player.x - dirX * length,
-      y: player.y - dirY * length,
-      fromRadius: player.radius * 1.5,
-      toRadius: player.radius * 3,
-      tint: color,
-      peak: 0.5,
+      now,
+      duration: at.duration,
+      x: at.x,
+      y: at.y,
+      fromRadius: at.radius,
+      toRadius: at.radius * 1.6,
+      tint,
+      peak: DUST.peak,
     });
   }
 
-  function pull(state: SimState, event: SimEvent & { type: 'taunted' }, frame: Frame): void {
-    const color = frame.palette[tokenOf(byId(state.players, event.playerId))];
-    for (let index = 0; index < (frame.calm ? 1 : 2); index += 1) {
-      spawn(frame, {
-        shape: t.ring,
-        now: state.tick,
-        delayTicks: index * 4,
-        duration: TICKS_PER_BEAT * 1.5,
-        x: event.x,
-        y: event.y,
-        fromRadius: event.radius,
-        toRadius: event.radius * 0.2,
-        tint: color,
-        peak: 0.85,
-        outline: true,
+  function crouch(state: SimState, player: PlayerState, frame: Frame): void {
+    const tint = dustColor(player, frame);
+    const sideX = -player.aim.y * player.radius;
+    const sideY = player.aim.x * player.radius;
+    for (const side of [-1, 1]) {
+      puff(frame, state.tick, tint, {
+        x: player.x + side * sideX,
+        y: player.y + side * sideY,
+        radius: player.radius * 0.7,
+        duration: DUST.puffTicks,
       });
     }
-    const until = state.tick + BLINK_TICKS;
+  }
+
+  function wake(state: SimState, frame: Frame): void {
+    if (state.tick === seenTick) {
+      return;
+    }
+    seenTick = state.tick;
+    for (const player of state.players) {
+      const was = gliding.delete(player.id);
+      if (player.charging !== undefined) {
+        const dx = player.x - player.prevX;
+        const dy = player.y - player.prevY;
+        const moved = Math.hypot(dx, dy);
+        if (moved > 0) {
+          gliding.add(player.id);
+          const tint = dustColor(player, frame);
+          const sideX = (-dy / moved) * player.radius * 0.35;
+          const sideY = (dx / moved) * player.radius * 0.35;
+          for (const { share, side } of WAKE_PUFFS) {
+            puff(frame, state.tick, tint, {
+              x: player.prevX + dx * share + side * sideX,
+              y: player.prevY + dy * share + side * sideY,
+              radius: player.radius * 0.9,
+              duration: DUST.wakeTicks,
+            });
+          }
+          continue;
+        }
+      }
+      if (was) {
+        puff(frame, state.tick, dustColor(player, frame), {
+          x: player.x,
+          y: player.y,
+          radius: player.radius,
+          duration: DUST.puffTicks,
+        });
+      }
+    }
+  }
+
+  function pull(state: SimState, event: SimEvent & { type: 'taunted' }, frame: Frame): void {
+    spawn(frame, {
+      shape: t.ring,
+      now: state.tick,
+      duration: PULL.ticks,
+      x: event.x,
+      y: event.y,
+      fromRadius: event.radius,
+      toRadius: event.radius * PULL.inner,
+      tint: frame.palette.or,
+      peak: PULL.peak,
+      outline: true,
+    });
     for (const enemy of state.enemies) {
       const reach = event.radius + enemy.radius;
       const dx = enemy.x - event.x;
       const dy = enemy.y - event.y;
       if (dx * dx + dy * dy <= reach * reach) {
-        blinkEnemy(enemy.id, until);
+        blinkEnemy(enemy.id, state.tick);
       }
     }
   }
@@ -120,5 +157,10 @@ export function createChargeBursts(
     });
   }
 
-  return { dashTrail, nova, pull };
+  function reset(): void {
+    gliding.clear();
+    seenTick = Number.NEGATIVE_INFINITY;
+  }
+
+  return { crouch, wake, nova, pull, reset };
 }

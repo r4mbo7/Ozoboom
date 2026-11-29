@@ -4,6 +4,8 @@
 .ui-programme {
   --pg-gutter: clamp(8px, 3vmin, 40px);
   --pg-gold: color-mix(in srgb, var(--or) 62%, var(--texte));
+  /* Small gold text needs more ink than the headings to read on the paper. */
+  --pg-gold-text: color-mix(in srgb, var(--or) 45%, var(--texte));
   --pg-gold-line: color-mix(in srgb, var(--or) 38%, transparent);
   --pg-ink: color-mix(in srgb, var(--texte) 78%, transparent);
   --pg-label: color-mix(in srgb, var(--texte) 55%, #8f9fd8);
@@ -293,12 +295,11 @@
 /* A precision under the heading, such as « (enemies) ». */
 .ui-programme__subtitle {
   margin: clamp(2px, 0.5cqh, 6px) 0 0;
-  color: var(--pg-gold);
+  color: var(--pg-gold-text);
   font-family: var(--font-title);
   font-size: clamp(11px, 1.5cqw, 24px);
   line-height: 1.1;
   text-align: center;
-  opacity: 0.7;
 }
 
 .ui-programme__subtitle[hidden] {
@@ -640,7 +641,7 @@
 }
 
 .ui-programme__special-label {
-  color: var(--pg-gold);
+  color: var(--pg-gold-text);
   font-size: clamp(9px, 0.8cqw, 14px);
   letter-spacing: 0.28em;
   text-transform: uppercase;
@@ -677,7 +678,7 @@
   border: 1px solid color-mix(in srgb, var(--or) 55%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, var(--sol) 70%, transparent);
-  color: var(--pg-gold);
+  color: var(--pg-gold-text);
   font-size: clamp(11px, 1.1cqw, 17px);
   font-weight: 700;
 }

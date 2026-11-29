@@ -8,6 +8,7 @@ import { add, hide, placeOutline, setTint } from './util';
 const BAG = { stiffness: 0.42, damping: 0.5, lag: 0.9, reach: 7, bounce: 1.6 };
 const MUG = { stiffness: 0.08, damping: 0.06, step: 0.25, turn: 0.6, hit: 0.5 };
 const SQUISH = { stiffness: 0.6, damping: 0.35, hit: 0.12, most: 0.2 };
+const CROUCH = { stiffness: 0.5, damping: 0.45, short: 0.2, wide: 0.14, sink: 0.12, toward: 2.5 };
 const STEP_TICKS = 1.5;
 const STEP_MOVING = 0.35;
 
@@ -15,6 +16,7 @@ const BAG_X = 0;
 const BAG_Y = 2;
 const MUG_ANGLE = 4;
 const SQUISH_AT = 6;
+const CROUCH_AT = 8;
 
 export function createBagLook(bodies: Container, textures: Textures, spawn: Spawn): Look {
   const t = textures.players;
@@ -29,7 +31,7 @@ export function createBagLook(bodies: Container, textures: Textures, spawn: Spaw
   const head = add(bodies, t.head);
   const hat = add(bodies, parts.hat);
   const sprites = [packOutline, pack, mat, mug, torsoOutline, torso, hands, head, hat];
-  const springs = new Float64Array(8);
+  const springs = new Float64Array(10);
   let fresh = true;
   let lastBeat = -1;
   let lastAngle = 0;
@@ -125,24 +127,36 @@ export function createBagLook(bodies: Container, textures: Textures, spawn: Spaw
       spring(springs, BAG_Y, lagY, BAG.stiffness, BAG.damping, dt);
       spring(springs, MUG_ANGLE, 0, MUG.stiffness, MUG.damping, dt);
       spring(springs, SQUISH_AT, 0, SQUISH.stiffness, SQUISH.damping, dt);
+      // The windup, not the stillness, says the crouch: a cast walked into still moves on its tick.
+      const { charging } = player;
+      const crouching = charging !== undefined && charging.elapsed <= charging.windupTicks;
+      spring(springs, CROUCH_AT, crouching ? 1 : 0, CROUCH.stiffness, CROUCH.damping, dt);
+      const crouch = clamp(springs[CROUCH_AT] ?? 0, 0, 1);
       const bagX = springs[BAG_X] ?? 0;
       const bagY = springs[BAG_Y] ?? 0;
       const squish = clamp(springs[SQUISH_AT] ?? 0, -SQUISH.most, SQUISH.most);
       const squash = input.moving * fade(frame.now - stepAt, STEP_TICKS);
-      const wide = scale * (1 + 0.06 * squash);
-      const short = scale * (1 - 0.05 * squash);
+      const wide = scale * (1 + 0.06 * squash + CROUCH.wide * crouch);
+      const short = scale * (1 - 0.05 * squash - CROUCH.short * crouch);
+      const sink = 1 - CROUCH.sink * crouch;
 
       for (const sprite of sprites) {
         sprite.visible = true;
       }
-      put(pack, bagX - BAG_BACK, bagY, 0);
-      pack.scale.set(scale * (1 - squish), scale * (1 + squish * 0.6));
+      const packX = bagX + CROUCH.toward * crouch;
+      put(pack, packX - BAG_BACK, bagY, 0);
+      pack.scale.set(scale * (1 - squish) * sink, scale * (1 + squish * 0.6) * sink);
       setTint(pack, color);
       placeOutline(packOutline, pack, parts.pack.texture, REFERENCE_RADIUS, frame);
-      put(mat, bagX - MAT_BACK, bagY, 0);
-      mat.scale.set(scale);
+      put(mat, packX - MAT_BACK, bagY, 0);
+      mat.scale.set(scale * sink);
       setTint(mat, frame.palette.turquoise);
-      put(mug, bagX - MUG_HOOK.back, bagY + MUG_HOOK.side, Math.PI / 2 + (springs[MUG_ANGLE] ?? 0));
+      put(
+        mug,
+        packX - MUG_HOOK.back,
+        bagY + MUG_HOOK.side,
+        Math.PI / 2 + (springs[MUG_ANGLE] ?? 0),
+      );
       mug.scale.set(scale);
       setTint(mug, frame.palette.or);
 
