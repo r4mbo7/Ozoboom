@@ -1,5 +1,5 @@
 import type { ObstacleDefinition } from '../data/types';
-import { clamp01 } from '../shared/scalar';
+import { clamp, clamp01 } from '../shared/scalar';
 import { SpatialHash } from './spatial-hash';
 
 const RESOLVE_PASSES = 2;
@@ -19,11 +19,15 @@ interface Circle {
 // a set with one obstacle stays a single test.
 export class Obstacles {
   readonly list: readonly ObstacleDefinition[];
+  readonly width: number;
+  readonly height: number;
   private readonly grid: SpatialHash;
   private fromGrid = false;
 
   constructor(list: readonly ObstacleDefinition[], width: number, height: number) {
     this.list = list;
+    this.width = width;
+    this.height = height;
     this.grid = new SpatialHash(width, height, GRID_CELL_SIZE);
     this.grid.rebuild(list);
   }
@@ -151,11 +155,15 @@ export function lineBlocked(
   return false;
 }
 
-// A charge, a push or a pull stops at the first obstacle in its way rather than leaping it.
+// A charge, a push or a pull stops at the edge of the arena, and at the first obstacle in its way
+// rather than leaping it.
 export function moveUntilBlocked(body: Circle, dx: number, dy: number, obstacles: Obstacles): void {
-  const share = freeShare(body.x, body.y, body.x + dx, body.y + dy, body.radius, obstacles);
-  body.x += dx * share;
-  body.y += dy * share;
+  const { x, y, radius } = body;
+  const stepX = clamp(dx, radius - x, obstacles.width - radius - x);
+  const stepY = clamp(dy, radius - y, obstacles.height - radius - y);
+  const share = freeShare(x, y, x + stepX, y + stepY, radius, obstacles);
+  body.x += stepX * share;
+  body.y += stepY * share;
 }
 
 // An obstacle it already overlaps does not hold it, so that it can get out; one it only touches does.

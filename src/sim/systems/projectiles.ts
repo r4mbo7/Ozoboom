@@ -92,6 +92,7 @@ function land(
   obstacles: Obstacles,
 ): void {
   const byPlayer = creditedPlayer(state, projectile);
+  let knocked = false;
   const found = grid.query(projectile.x, projectile.y, projectile.radius);
   for (let i = 0; i < found; i++) {
     const enemy = state.enemies[grid.result(i)];
@@ -100,6 +101,10 @@ function land(
     }
     hurtEnemy(state, enemy, projectile.damage, byPlayer, projectile);
     knockBack(enemy, projectile, projectile.radius * LANDING_KNOCKBACK_PER_RADIUS, obstacles);
+    knocked = true;
+  }
+  if (knocked) {
+    grid.rebuild(state.enemies);
   }
 }
 
@@ -151,8 +156,10 @@ function hitEnemies(
   obstacles: Obstacles,
 ): boolean {
   const byPlayer = creditedPlayer(state, projectile);
+  let knocked = false;
+  let spent = false;
   const found = grid.query(projectile.x, projectile.y, projectile.radius);
-  for (let i = 0; i < found; i++) {
+  for (let i = 0; i < found && !spent; i++) {
     const enemy = state.enemies[grid.result(i)];
     if (enemy === undefined || enemy.hp <= 0 || projectile.hitIds?.includes(enemy.id) === true) {
       continue;
@@ -174,14 +181,20 @@ function hitEnemies(
     }
     if (projectile.knockback !== undefined) {
       knockBack(enemy, projectile, projectile.knockback, obstacles);
+      knocked = true;
     }
     if (projectile.pierceLeft <= 0) {
-      return true;
+      spent = true;
+    } else {
+      projectile.pierceLeft -= 1;
+      (projectile.hitIds ??= []).push(enemy.id);
     }
-    projectile.pierceLeft -= 1;
-    (projectile.hitIds ??= []).push(enemy.id);
   }
-  return false;
+  // The shots after this one search where the knockback left the bad vibes.
+  if (knocked) {
+    grid.rebuild(state.enemies);
+  }
+  return spent;
 }
 
 function creditedPlayer(state: SimState, projectile: ProjectileState): PlayerId | null {

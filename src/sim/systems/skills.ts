@@ -1,6 +1,6 @@
 import { IDLE_INPUT } from '../commands';
 import { lookup } from '../content';
-import { SKILLS, skillModule } from '../skills';
+import { SKILL_MODULES, skillModule } from '../skills';
 import { skillCooldownTicks, statValue } from '../stats';
 import { holdsItsPlayer } from '../walls';
 import type { StepContext } from './types';
@@ -29,7 +29,7 @@ export function skills(ctx: StepContext): void {
       state.events.push({ type: 'skillUsed', playerId: player.id });
     }
   }
-  for (const module of Object.values(SKILLS)) {
+  for (const module of SKILL_MODULES) {
     module.update?.(ctx);
   }
 }

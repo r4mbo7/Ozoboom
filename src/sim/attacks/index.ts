@@ -5,6 +5,7 @@ import { straight } from './straight';
 import type { AttackModule, AttackModules, Upgraded } from './types';
 
 export const ATTACKS: AttackModules = { straight, aura, ...FULL_ATTACKS };
+export const ATTACK_MODULES = Object.values(ATTACKS);
 
 const NO_UPGRADE: Upgraded = { modifiers: {} };
 

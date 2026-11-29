@@ -2,6 +2,7 @@ import { nextFloat } from '../../shared/prng';
 import { touches } from '../effects';
 import type { SpeakerState, Vec2 } from '../state';
 import type { StepContext } from './types';
+import { inRun } from './departures';
 
 export function dropDie({ state, set }: StepContext, x: number, y: number, from: Vec2): void {
   const rules = set.dice;
@@ -41,7 +42,7 @@ export function dice({ state, set }: StepContext): void {
   let kept = 0;
   for (const die of lying) {
     const taker = state.players.find(
-      (player) => !player.downed && player.gone !== true && touches(player, die, rules.radius),
+      (player) => !player.downed && inRun(player) && touches(player, die, rules.radius),
     );
     if (taker !== undefined) {
       taker.rerolls = (taker.rerolls ?? 0) + 1;

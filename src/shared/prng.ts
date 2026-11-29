@@ -8,8 +8,13 @@ export interface RngState {
 const UINT32_RANGE = 0x1_0000_0000;
 const SEEDING_ROUNDS = 12;
 
+// A 32-bit unsigned integer: the seeds `seedRng` takes.
+export function isSeed(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < UINT32_RANGE;
+}
+
 export function seedRng(seed: number): RngState {
-  if (!Number.isInteger(seed) || seed < 0 || seed >= UINT32_RANGE) {
+  if (!isSeed(seed)) {
     throw new RangeError(`seed must be a 32-bit unsigned integer, got ${String(seed)}`);
   }
   const rng: RngState = { a: 0, b: seed, c: 0, d: 1 };

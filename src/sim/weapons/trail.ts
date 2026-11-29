@@ -1,7 +1,8 @@
 import { isBarTick } from '../../shared/tempo';
 import { lookup } from '../content';
 import { healPlayer, soothe, touches } from '../effects';
-import { applyModifiers, refreshDerivedStats } from '../stats';
+import { takeModifiers } from '../stats';
+import type { Circle } from '../spatial-hash';
 import type { PlayerState, WeaponSlot } from '../state';
 import { trailRide } from './trail-ride';
 import type { WeaponModule } from './types';
@@ -16,8 +17,7 @@ export const trail: WeaponModule = {
     }
     if (slot.trail === undefined) {
       slot.trail = new Array<number>(effect.lengthTicks * 2).fill(0);
-      applyModifiers(player, trailRide(effect));
-      refreshDerivedStats(player, lookup(content.classes, player.classId, 'class'));
+      takeModifiers(player, trailRide(effect), lookup(content.classes, player.classId, 'class'));
     }
     const ring = slot.trail;
     const write = (state.tick % effect.lengthTicks) * 2;
@@ -25,16 +25,14 @@ export const trail: WeaponModule = {
     ring[write + 1] = player.y;
     slot.phase = Math.min(slot.phase + 1, effect.lengthTicks);
     const dashes = dashTrail(slot, player, effect.dashTrailTicks, state.tick);
-    const on = (body: { x: number; y: number; radius: number }) =>
-      onTrail(body, ring, state.tick, slot.phase, player.radius) ||
-      onDashTrail(body, dashes, player.radius);
-
     for (const enemy of state.enemies) {
-      if (enemy.hp > 0 && on(enemy)) {
+      if (enemy.hp > 0 && onTrails(enemy, ring, state.tick, slot.phase, dashes, player.radius)) {
         enemy.slowFactor = Math.min(enemy.slowFactor, effect.slowFactor);
       }
     }
     if (isBarTick(state.tick, tempo)) {
+      const on = (body: Circle) =>
+        onTrails(body, ring, state.tick, slot.phase, dashes, player.radius);
       for (const ally of state.players) {
         if (!ally.downed && on(ally)) {
           healPlayer(state, ally, effect.healPerBar * healPower, player.id);
@@ -46,9 +44,20 @@ export const trail: WeaponModule = {
   },
 };
 
+function onTrails(
+  body: Circle,
+  ring: readonly number[],
+  tick: number,
+  filled: number,
+  dashes: readonly number[],
+  width: number,
+): boolean {
+  return onTrail(body, ring, tick, filled, width) || onDashTrail(body, dashes, width);
+}
+
 // The ring is written at `tick % length`: read back the `filled` most recent samples by age.
 function onTrail(
-  body: { x: number; y: number; radius: number },
+  body: Circle,
   ring: readonly number[],
   tick: number,
   filled: number,
@@ -72,7 +81,7 @@ function dashTrail(
   ticks: number | undefined,
   tick: number,
 ): readonly number[] {
-  if (ticks === undefined) {
+  if (ticks === undefined || (slot.dashTrail === undefined && player.dash === undefined)) {
     return NONE;
   }
   const kept = slot.dashTrail ?? [];
@@ -92,11 +101,7 @@ function dashTrail(
   return kept;
 }
 
-function onDashTrail(
-  body: { x: number; y: number; radius: number },
-  points: readonly number[],
-  width: number,
-): boolean {
+function onDashTrail(body: Circle, points: readonly number[], width: number): boolean {
   for (let index = 0; index < points.length; index += 3) {
     point.x = points[index] ?? 0;
     point.y = points[index + 1] ?? 0;

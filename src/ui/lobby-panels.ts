@@ -1,4 +1,5 @@
 import { t } from '../shared/i18n';
+import { MAX_PLAYER_NAME_LENGTH, trimPlayerName } from '../shared/player-name';
 import type { PlayerId } from '../sim/state';
 import { type ClassInfo, type ClassStepper, classColor, createClassStepper } from './class-picker';
 import { type ClassSheet, createClassSheet } from './class-sheet';
@@ -7,14 +8,7 @@ import { button, copyText, el, onPointerClick, setFlag, setText } from './dom';
 import { createActionButton } from './feedback-button';
 import { formatNumber } from './format';
 import { DISCORD } from './icons';
-import {
-  NAME_LENGTH,
-  defaultName,
-  normalizeRoomCode,
-  seatAt,
-  seatName,
-  seatTag,
-} from './lobby-model';
+import { defaultName, normalizeRoomCode, seatAt, seatTag } from './lobby-model';
 import { type StageCards, createStageCards } from './stage';
 import type { ClassPortrait, CreatePortrait, LobbyModel } from './types';
 
@@ -195,7 +189,7 @@ export function createSeatCard(
 
   const input = el('input', 'ui-lobby__input');
   input.type = 'text';
-  input.maxLength = NAME_LENGTH;
+  input.maxLength = MAX_PLAYER_NAME_LENGTH;
   input.autocomplete = 'off';
   input.spellcheck = false;
   input.placeholder = defaultName(playerId);
@@ -216,7 +210,7 @@ export function createSeatCard(
   item.append(head, frame, wait, field, name, stepper.element, ...sheet.parts);
 
   input.addEventListener('input', () => {
-    handlers.rename(seatName(input.value));
+    handlers.rename(trimPlayerName(input.value));
   });
   blurOnEnterOrEscape(input);
   return {

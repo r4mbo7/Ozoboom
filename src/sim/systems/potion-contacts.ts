@@ -4,6 +4,7 @@ import { potionShielded } from '../potion-shield';
 import type { EnemyState, PlayerState } from '../state';
 import { inContact } from './enemy-attacks';
 import type { StepContext } from './types';
+import { inRun } from './departures';
 
 // Runs before the specials and the strikes, so the Collant and the strikes see the bounce first.
 export function potionContacts({ state, set, tempo, enemyObstacles }: StepContext): void {
@@ -28,7 +29,7 @@ export function potionContacts({ state, set, tempo, enemyObstacles }: StepContex
 
 // A player whose peer left stays where they stood, but no longer plays: like a pickup, no bounce.
 function isShieldedStanding(player: PlayerState): boolean {
-  return !player.downed && player.gone !== true && potionShielded(player);
+  return !player.downed && inRun(player) && potionShielded(player);
 }
 
 function shieldedTouching(

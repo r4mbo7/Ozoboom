@@ -284,5 +284,3 @@ export interface StepGuide {
     readonly key: string;
   }[];
 }
-
-export type CreateUi = (root: HTMLElement, callbacks: UiCallbacks) => Ui;

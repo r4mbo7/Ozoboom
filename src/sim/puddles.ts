@@ -38,10 +38,15 @@ export function puddles({ state, tempo }: StepContext): void {
       }
     }
   }
-  const wet = laid.filter((puddle) => puddle.driesTick > state.tick);
-  if (wet.length === 0) {
+  let wet = 0;
+  for (const puddle of laid) {
+    if (puddle.driesTick > state.tick) {
+      laid[wet] = puddle;
+      wet += 1;
+    }
+  }
+  laid.length = wet;
+  if (wet === 0) {
     delete state.puddles;
-  } else if (wet.length < laid.length) {
-    state.puddles = wet;
   }
 }

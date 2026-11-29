@@ -22,7 +22,9 @@ const BRAKE_TICKS = 2;
 
 export function playerMovement({ state, content, commands, obstacles, shore }: StepContext): void {
   const { arena } = state;
-  const drift = gustDrift(state) ?? { x: 0, y: 0 };
+  const drift = gustDrift(state);
+  const driftX = drift?.x ?? 0;
+  const driftY = drift?.y ?? 0;
   for (const player of state.players) {
     if (player.downed) {
       delete player.walk;
@@ -47,12 +49,8 @@ export function playerMovement({ state, content, commands, obstacles, shore }: S
     const dy = player.dash === undefined ? (player.walk?.y ?? 0) : player.dash.dy;
     const fromX = player.x;
     const fromY = player.y;
-    player.x = clamp(player.x + dx + drift.x * gustMul, player.radius, arena.width - player.radius);
-    player.y = clamp(
-      player.y + dy + drift.y * gustMul,
-      player.radius,
-      arena.height - player.radius,
-    );
+    player.x = clamp(player.x + dx + driftX * gustMul, player.radius, arena.width - player.radius);
+    player.y = clamp(player.y + dy + driftY * gustMul, player.radius, arena.height - player.radius);
     if (player.dash !== undefined) {
       player.dash.ticksLeft -= 1;
     }

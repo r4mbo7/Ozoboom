@@ -2,7 +2,7 @@ import { Graphics } from 'pixi.js';
 import { frac, smoothstep } from '../shared/scalar';
 import type { Tempo } from '../shared/tempo';
 import type { PlayerId, SimEvent, SimState } from '../sim/state';
-import { hoopReach } from '../sim/weapons/hoop';
+import { hoopRadius, hoopReach } from '../sim/weapons/hoop';
 import type { Family, RenderContext } from './context';
 import type { Frame } from './frame';
 import { TAU } from './paint';
@@ -13,7 +13,8 @@ import { ViewPool } from './views';
 // rolling hoop"): a ghost thread at the knock's wide radius, swinging round the body like a hula
 // hoop, its centre orbiting the player one turn per beat, its side nearest the body a little
 // brighter. On each firing, beats 1 and 3 or any a faster rhythm adds, it brightens and widens a
-// touch, then fades back over a beat. One soft colour, no marks, no glow, no shadow.
+// touch past the radius that firing hits at (narrower off beats 1 and 3), then fades back to the
+// wide radius over a beat. One soft colour, no marks, no glow, no shadow.
 
 const LIFT_RISE = 0.1; // beats
 const LIFT_FALL = 1; // beats
@@ -84,8 +85,9 @@ export function createHoop(
   kit: WeaponKit,
 ): Required<Pick<Family, 'update' | 'onEvent' | 'reset'>> {
   const { layers } = ctx;
-  // The tick of each player's last hoop firing: the thread lifts on the hits the game really lands.
-  const fired = new Map<PlayerId, number>();
+  // Each player's last hoop firing, its tick and the radius it hit at: the thread lifts on the hits
+  // the game really lands.
+  const fired = new Map<PlayerId, { tick: number; radius: number }>();
   const hoops = new ViewPool<Graphics>(
     () => layers.weapons.addChild(new Graphics()),
     (g) => {
@@ -108,24 +110,34 @@ export function createHoop(
           continue;
         }
         const body = ctx.bodies.of(state, player, alpha, frame);
-        const firedAt = fired.get(player.id);
+        const rest = effect.wideRadius * hoopReach(effect, slot.level);
+        const firing = fired.get(player.id);
         const lift =
-          firedAt === undefined ? 0 : hoopLift((frame.now - firedAt) / frame.tempo.ticksPerBeat);
+          firing === undefined ? 0 : hoopLift((frame.now - firing.tick) / frame.tempo.ticksPerBeat);
+        const reach = rest + ((firing?.radius ?? rest) - rest) * lift;
         const g = hoops.acquire(player.id);
         g.visible = true;
         g.clear();
         // The evolved threads orbit a third of a turn apart and brighten together on each firing.
         for (let copy = 0; copy < style.copies; copy += 1) {
           const orbit = hoopOrbit(beats + copy / style.copies);
-          const radius = effect.wideRadius * hoopReach(effect, slot.level) - RING_GAP * copy;
+          const radius = reach - RING_GAP * copy;
           drawThread(g, body.x, body.y, radius, orbit, lift, frame.palette.mage);
         }
       }
       hoops.end();
     },
-    onEvent(event: SimEvent, state: SimState): void {
-      if (event.type === 'weaponFired' && kit.style(event.weaponId).kind === 'hoop') {
-        fired.set(event.playerId, state.tick);
+    onEvent(event: SimEvent, state: SimState, frame: Frame): void {
+      if (event.type !== 'weaponFired' || kit.style(event.weaponId).kind !== 'hoop') {
+        return;
+      }
+      const { effect } = kit.style(event.weaponId).look;
+      const slot = state.players
+        .find((player) => player.id === event.playerId)
+        ?.weapons?.find((candidate) => candidate.id === event.weaponId);
+      if (effect.kind === 'hoop' && slot !== undefined) {
+        const radius = hoopRadius(effect, slot.level, state.tick, frame.tempo);
+        fired.set(event.playerId, { tick: state.tick, radius });
       }
     },
     reset(): void {

@@ -1,6 +1,6 @@
 import type { GameContent } from '../data/types';
 import { DEFAULT_KEY_PROFILE, type KeyProfile, parseKeyProfile } from '../input/profile';
-import { seatName } from '../ui/lobby-model';
+import { trimPlayerName } from '../shared/player-name';
 import {
   FULL_MIX,
   type SoundBus,
@@ -69,7 +69,7 @@ export function loadPrefs(storage: () => Storage | null, defaults: Prefs): Prefs
     endless: readFlag(storage, KEYS.endless) ?? defaults.endless,
     festival: readFlag(storage, KEYS.festival) ?? defaults.festival,
     keys: parseKeyProfile(readItem(storage, KEYS.keys)) ?? defaults.keys,
-    pseudo: seatName(readItem(storage, KEYS.pseudo) ?? defaults.pseudo),
+    pseudo: trimPlayerName(readItem(storage, KEYS.pseudo) ?? defaults.pseudo),
   };
 }
 

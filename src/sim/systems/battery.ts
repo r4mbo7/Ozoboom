@@ -7,6 +7,7 @@ import { carriedTraps } from '../trap-moves';
 import { cordTicks } from '../trap-wear';
 import { freeCarrier, inDrawnPhrase, saltedPhrase, type DrawnPhrase } from './stage-bonus';
 import type { StepContext } from './types';
+import { inRun } from './departures';
 
 type Charging = Extract<BatteryState, { stage: 'charging' }>;
 type Lying = Extract<BatteryState, { stage: 'lying' }>;
@@ -81,7 +82,7 @@ export function battery(ctx: BatteryContext): void {
     return;
   }
   const taker = state.players.find(
-    (player) => !player.downed && player.gone !== true && touches(player, cell, rules.radius),
+    (player) => !player.downed && inRun(player) && touches(player, cell, rules.radius),
   );
   if (taker !== undefined) {
     take(ctx, wear, cell, taker);

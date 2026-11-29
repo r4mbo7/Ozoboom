@@ -4,6 +4,7 @@ import type { PlayerState } from '../state';
 import { vibesToReach } from '../team';
 import { isLastBossDown } from './set-progress';
 import type { StepContext } from './types';
+import { inRun } from './departures';
 
 export function progression(ctx: StepContext): void {
   const { state, set } = ctx;
@@ -26,7 +27,7 @@ export function progression(ctx: StepContext): void {
 export function presentNextOffer(ctx: StepContext, player: PlayerState): void {
   const { state, content, set } = ctx;
   if (
-    player.gone === true ||
+    !inRun(player) ||
     (isLastBossDown(state, set) && finishWins(ctx)) ||
     state.pendingUpgrades.some((offer) => offer.playerId === player.id)
   ) {

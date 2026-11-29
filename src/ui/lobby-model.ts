@@ -8,7 +8,6 @@ import type { HintPart } from './dom';
 import type { DevicePrompts, KeyStyle } from './prompts';
 import type { LobbyModel, LobbySeat, StageCard } from './types';
 
-export const NAME_LENGTH = 12;
 const ROOM_LINK = /rejoindre=([^&\s]+)/i;
 
 // A code typed by hand or pasted from the link: spaces and case do not matter.
@@ -22,17 +21,6 @@ export function roomCodeFromHash(hash: string): string {
 }
 
 export { defaultName } from '../shared/i18n';
-
-// No invisible character, which the leaderboard refuses, and no emoji cut in half at the end.
-export function seatName(raw: string): string {
-  return raw
-    .replace(/\s+/g, ' ')
-    .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '')
-    .trim()
-    .slice(0, NAME_LENGTH)
-    .replace(/[\uD800-\uDBFF]$/, '')
-    .trim();
-}
 
 export function stepClass(
   classes: readonly { id: string }[],

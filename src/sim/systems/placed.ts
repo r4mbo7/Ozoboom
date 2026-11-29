@@ -10,6 +10,7 @@ import {
   slowEnemies,
   touches,
 } from '../effects';
+import { NONE } from '../none';
 import type { PlacedState, SimState } from '../state';
 import { weaponPower } from '../stats';
 import type { StepContext } from './types';
@@ -51,7 +52,7 @@ export function placedZones(ctx: StepContext): void {
 // for the wave on the bar.
 export function placedTotems(ctx: StepContext): void {
   const { state } = ctx;
-  for (const zone of state.placed ?? []) {
+  for (const zone of state.placed ?? NONE) {
     const { effect } = definitionOf(ctx, zone);
     if (effect.kind !== 'totem') {
       continue;

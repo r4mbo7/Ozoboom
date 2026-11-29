@@ -69,8 +69,6 @@ function separate(ctx: StepContext, player: PlayerState, enemy: EnemyState, shar
   const give = Math.min((player.radius + enemy.radius - distance) * share, step);
   if (give > 0) {
     moveUntilBlocked(enemy, -nx * give, -ny * give, ctx.enemyObstacles);
-    enemy.x = clamp(enemy.x, enemy.radius, arena.width - enemy.radius);
-    enemy.y = clamp(enemy.y, enemy.radius, arena.height - enemy.radius);
   }
   const rest = Math.min(overlap(player, enemy), step);
   if (rest > 0) {

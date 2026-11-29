@@ -1,6 +1,6 @@
 import { t } from '../shared/i18n';
+import { MAX_PLAYER_NAME_LENGTH, trimPlayerName } from '../shared/player-name';
 import { el } from './dom';
-import { NAME_LENGTH, seatName } from './lobby-model';
 
 // The text field of the player's pseudo; Enter and Escape both leave it.
 export function createPseudoInput(
@@ -9,7 +9,7 @@ export function createPseudoInput(
 ): HTMLInputElement {
   const input = el('input', 'ui-lobby__input ui-pseudo__input');
   input.type = 'text';
-  input.maxLength = NAME_LENGTH;
+  input.maxLength = MAX_PLAYER_NAME_LENGTH;
   input.autocomplete = 'off';
   input.spellcheck = false;
   input.placeholder = t('Your name');
@@ -18,7 +18,7 @@ export function createPseudoInput(
     if (event.key === 'Enter') {
       event.preventDefault();
       input.blur();
-      keys.enter?.(seatName(input.value));
+      keys.enter?.(trimPlayerName(input.value));
     } else if (event.key === 'Escape') {
       event.preventDefault();
       keys.escape?.();
@@ -59,7 +59,7 @@ export function createPseudoSetting(commit: (pseudo: string) => void): PseudoSet
     },
   });
   input.addEventListener('blur', () => {
-    const pseudo = seatName(input.value);
+    const pseudo = trimPlayerName(input.value);
     input.value = pseudo;
     if (pseudo !== saved) {
       saved = pseudo;

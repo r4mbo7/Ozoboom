@@ -1,4 +1,5 @@
 import { lapseMarks } from '../effects';
+import { NONE } from '../none';
 import type { Positioned } from '../state';
 import type { StepContext } from './types';
 
@@ -9,11 +10,11 @@ export function beginStep({ state }: StepContext): void {
   rememberPositions(state.projectiles);
   rememberPositions(state.traps);
   rememberPositions(state.pickups);
-  rememberPositions(state.bystanders ?? []);
-  rememberPositions(state.placed ?? []);
-  rememberPositions(state.recruits ?? []);
-  rememberPositions(state.props ?? []);
-  rememberPositions(state.summon?.heavy ?? []);
+  rememberPositions(state.bystanders ?? NONE);
+  rememberPositions(state.placed ?? NONE);
+  rememberPositions(state.recruits ?? NONE);
+  rememberPositions(state.props ?? NONE);
+  rememberPositions(state.summon?.heavy ?? NONE);
   if (state.status === 'running') {
     state.tick += 1;
   }

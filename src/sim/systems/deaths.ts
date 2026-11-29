@@ -17,6 +17,7 @@ import { tallyOf } from '../tally';
 import { dropTwinVibes, vibesDoubled } from './twin-vibes';
 import { bossLeft, isLastTier } from './set-progress';
 import type { StepContext } from './types';
+import { inRun } from './departures';
 
 const DROP_SPACING = 40;
 const TWIN_GAP = 7;
@@ -146,7 +147,7 @@ function dropBossRows(ctx: StepContext, boss: EnemyState, at: Vec2): void {
 function offerRelics({ state, content }: StepContext): boolean {
   let offered = false;
   for (const player of state.players) {
-    if (player.gone === true) {
+    if (!inRun(player)) {
       continue;
     }
     const options = drawRelics(state.rng, content, player);

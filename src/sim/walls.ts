@@ -1,7 +1,8 @@
 import { isBeatTick, ticksIntoBeat } from '../shared/tempo';
 import { playerById } from './damage';
-import { hurtEnemy, pushAway } from './effects';
+import { hurtEnemy, keepWhere, pushAway } from './effects';
 import { applyEnemyStatus } from './enemy-status';
+import { NONE } from './none';
 import { moveUntilBlocked, type Obstacles } from './obstacles';
 import type { EnemyState, PlayerState, ProjectileState, SimState, WallState } from './state';
 import type { StepContext } from './systems/types';
@@ -39,7 +40,7 @@ export function raiseWall(state: SimState, player: PlayerState, shape: WallShape
 // When the game leaves the stage they stand on: a player is protected for as long as their circle
 // stands, and the timer that says so would outlive it.
 export function takeDownWalls(state: SimState): void {
-  for (const wall of state.walls ?? []) {
+  for (const wall of state.walls ?? NONE) {
     const player = playerById(state, wall.playerId);
     if (player !== undefined) {
       player.invulnerableTicks = 0;
@@ -54,7 +55,7 @@ export function holdsItsPlayer(state: SimState, player: Pick<PlayerState, 'id'>)
 
 // A shot of a bad vibe ends where it touches a circle, before it can hit what stands behind.
 export function stopsShot(state: SimState, shot: ProjectileState): boolean {
-  for (const wall of state.walls ?? []) {
+  for (const wall of state.walls ?? NONE) {
     const dx = shot.x - wall.x;
     const dy = shot.y - wall.y;
     const reach = wall.radius + shot.radius;
@@ -99,12 +100,14 @@ export function walls({ state, tempo, enemyObstacles }: StepContext): void {
     }
     wall.ticksLeft -= 1;
   }
-  const standing = raised.filter((wall) => wall.ticksLeft > 0);
-  if (standing.length === 0) {
+  keepWhere(raised, stands);
+  if (raised.length === 0) {
     delete state.walls;
-  } else if (standing.length < raised.length) {
-    state.walls = standing;
   }
+}
+
+function stands(wall: WallState): boolean {
+  return wall.ticksLeft > 0;
 }
 
 function touchesWall(wall: WallState, enemy: EnemyState): boolean {

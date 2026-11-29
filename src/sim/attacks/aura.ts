@@ -29,16 +29,15 @@ export const aura: AttackModule<AuraAttack> = {
     const damage =
       statValue(player, 'damageMul', attack.damage) *
       (1 + notches * statValue(player, 'kiffDamageAdd', 0));
-    const from = { x: player.x, y: player.y };
     let hit = false;
     for (const enemy of state.enemies) {
       if (enemy.hp > 0 && touches(enemy, player, radius)) {
-        hurtEnemy(state, enemy, damage, player.id, from);
+        hurtEnemy(state, enemy, damage, player.id, player);
         hit = true;
       }
     }
     for (const enemy of spilledOn(state.enemies, player, radius, attack.overflow)) {
-      hurtEnemy(state, enemy, damage, player.id, from);
+      hurtEnemy(state, enemy, damage, player.id, player);
       state.events.push({
         type: 'moodSpilled',
         playerId: player.id,

@@ -47,19 +47,19 @@ export function setOf(content: GameContent, setId: string): SetDefinition {
   return set;
 }
 
-const TEMPOS = new WeakMap<SetDefinition, Map<number, Tempo>>();
+const TEMPOS = new WeakMap<SetDefinition, Tempo>();
 
-// Its grid counts from `startTick`, the tick the set started at (ADR 0018).
+// Its grid counts from `startTick`, the tick the set started at (ADR 0018). Only the grid from tick 0
+// is kept: a festival stage starts at a new tick each run, and building its tempo costs no more than
+// looking it up.
 export function setTempo(set: SetDefinition, startTick = 0): Tempo {
-  let byStart = TEMPOS.get(set);
-  if (byStart === undefined) {
-    byStart = new Map();
-    TEMPOS.set(set, byStart);
+  if (startTick !== 0) {
+    return tempoOf(set.ticksPerBeat ?? TICKS_PER_BEAT, startTick);
   }
-  let tempo = byStart.get(startTick);
+  let tempo = TEMPOS.get(set);
   if (tempo === undefined) {
-    tempo = tempoOf(set.ticksPerBeat ?? TICKS_PER_BEAT, startTick);
-    byStart.set(startTick, tempo);
+    tempo = tempoOf(set.ticksPerBeat ?? TICKS_PER_BEAT);
+    TEMPOS.set(set, tempo);
   }
   return tempo;
 }

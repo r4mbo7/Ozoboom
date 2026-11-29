@@ -8,6 +8,7 @@ import type { BoostModifier, PlayerState } from '../state';
 import { applyDerivedStats } from '../stats';
 import { freeCarrier, inDrawnPhrase, saltedPhrase, type DrawnPhrase } from './stage-bonus';
 import type { StepContext } from './types';
+import { inRun } from './departures';
 
 const POTION_TAG = 0x504f5449;
 
@@ -66,7 +67,7 @@ export function potion(ctx: StepContext): void {
     return;
   }
   const taker = state.players.find(
-    (player) => !player.downed && player.gone !== true && touches(player, cell, rules.radius),
+    (player) => !player.downed && inRun(player) && touches(player, cell, rules.radius),
   );
   if (taker === undefined) {
     return;

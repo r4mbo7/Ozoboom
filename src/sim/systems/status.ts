@@ -1,11 +1,12 @@
 import { isBarTick } from '../../shared/tempo';
 import { finishWins } from '../mode';
+import { inRun } from './departures';
 import { dropEndTick, isSetFinished } from './set-progress';
 import type { StepContext } from './types';
 
 export function status(ctx: StepContext): void {
   const { state, set } = ctx;
-  if (state.core.hp <= 0 || state.players.every((player) => player.downed)) {
+  if (state.core.hp <= 0 || state.players.every((player) => player.downed || !inRun(player))) {
     state.status = 'lost';
     state.events.push({ type: 'gameLost' });
     return;

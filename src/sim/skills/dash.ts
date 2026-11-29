@@ -7,6 +7,7 @@ import type { PlayerState, SimState } from '../state';
 import type { StepContext } from '../systems/types';
 import { holdsItsPlayer } from '../walls';
 import type { SkillModule, SkillOf } from './types';
+import { inRun } from '../systems/departures';
 
 type DashEffect = SkillOf<'dash'>;
 
@@ -52,7 +53,7 @@ function glide(
   charging: NonNullable<PlayerState['charging']>,
 ): void {
   const { state, obstacles, shore } = ctx;
-  if (player.downed || player.gone === true || holdsItsPlayer(state, player)) {
+  if (player.downed || !inRun(player) || holdsItsPlayer(state, player)) {
     delete player.charging;
     return;
   }

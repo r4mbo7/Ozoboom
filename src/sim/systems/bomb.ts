@@ -3,6 +3,7 @@ import { lookup } from '../content';
 import { hurtEnemy, touches } from '../effects';
 import { freeCarrier } from './stage-bonus';
 import type { StepContext } from './types';
+import { inRun } from './departures';
 
 export function bombCarriers({ state, set, tempo }: StepContext): void {
   const rules = set.bomb;
@@ -45,7 +46,7 @@ export function bombs({ state, content, set }: StepContext): void {
   let kept = 0;
   for (const bomb of lying) {
     const trigger = state.players.find(
-      (player) => !player.downed && player.gone !== true && touches(player, bomb, rules.radius),
+      (player) => !player.downed && inRun(player) && touches(player, bomb, rules.radius),
     );
     if (trigger !== undefined) {
       for (const enemy of state.enemies) {

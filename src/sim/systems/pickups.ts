@@ -6,6 +6,7 @@ import { statValue } from '../stats';
 import { tallyOf } from '../tally';
 import { volumeMul } from '../volume';
 import type { StepContext } from './types';
+import { inRun } from './departures';
 
 export function pickups({ state, content, set }: StepContext): void {
   const drift = gustDrift(state);
@@ -48,7 +49,7 @@ function sweptTo(state: SimState, pickup: PickupState): PlayerState | undefined 
     return undefined;
   }
   const player = state.players.find((candidate) => candidate.id === pickup.drawnBy);
-  if (player === undefined || player.downed || player.gone === true) {
+  if (player === undefined || player.downed || !inRun(player)) {
     delete pickup.drawnBy;
     return undefined;
   }
@@ -96,7 +97,7 @@ function attract(pickup: PickupState, player: PlayerState, speed: number): boole
 
 // Pickups taken at once by the first player standing, off the ground.
 export function absorbPickups(state: SimState, taken: readonly PickupState[]): void {
-  const collector = state.players.find((player) => !player.downed && player.gone !== true);
+  const collector = state.players.find((player) => !player.downed && inRun(player));
   if (collector === undefined || taken.length === 0) {
     return;
   }
@@ -110,7 +111,7 @@ function collect(state: SimState, pickup: PickupState, player: PlayerState): voi
   const amount = pickup.amount * volumeMul(state);
   // Downed players too, so that the whole team levels up together.
   for (const member of state.players) {
-    if (member.gone !== true) {
+    if (inRun(member)) {
       member.vibes += amount;
     }
   }

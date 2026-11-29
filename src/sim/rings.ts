@@ -1,5 +1,5 @@
 import type { SteeringOverride } from './specials/types';
-import type { EnemyState, SimState, Vec2 } from './state';
+import type { EnemyState, SimState } from './state';
 import type { StepContext } from './systems/types';
 
 export const RING_SIZE = 8;
@@ -9,23 +9,12 @@ const EIGHTH = { x: 0.7071067811865476, y: 0.7071067811865476 };
 const SQUASH = 0.9;
 const CATCH_UP_SPEED_MUL = 3;
 
-function turned(v: Vec2, by: Vec2): Vec2 {
-  return { x: v.x * by.x - v.y * by.y, y: v.x * by.y + v.y * by.x };
-}
-
 export function turnRing(ring: { x: number; y: number }): void {
-  const { x, y } = turned(ring, NOTCH);
+  const x = ring.x * NOTCH.x - ring.y * NOTCH.y;
+  const y = ring.x * NOTCH.y + ring.y * NOTCH.x;
   const length = Math.sqrt(x * x + y * y) || 1;
   ring.x = x / length;
   ring.y = y / length;
-}
-
-function ringSlot(heading: Vec2, slot: number): Vec2 {
-  let v: Vec2 = { x: heading.x, y: heading.y };
-  for (let turn = 0; turn < slot; turn += 1) {
-    v = turned(v, EIGHTH);
-  }
-  return v;
 }
 
 export function ringTarget(state: SimState, enemy: EnemyState): SteeringOverride | undefined {
@@ -37,11 +26,17 @@ export function ringTarget(state: SimState, enemy: EnemyState): SteeringOverride
   if (boss?.ring === undefined || boss.hp <= 0) {
     return undefined;
   }
-  const place = ringSlot(boss.ring, ringOf.slot);
+  let x = boss.ring.x;
+  let y = boss.ring.y;
+  for (let turn = 0; turn < ringOf.slot; turn += 1) {
+    const turnedX = x * EIGHTH.x - y * EIGHTH.y;
+    y = x * EIGHTH.y + y * EIGHTH.x;
+    x = turnedX;
+  }
   return {
     target: {
-      x: boss.x + place.x * ringOf.orbit,
-      y: boss.y + place.y * ringOf.orbit * SQUASH,
+      x: boss.x + x * ringOf.orbit,
+      y: boss.y + y * ringOf.orbit * SQUASH,
       radius: 0,
     },
     speedMul: CATCH_UP_SPEED_MUL,

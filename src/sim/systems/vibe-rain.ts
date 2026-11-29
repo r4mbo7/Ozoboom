@@ -2,6 +2,7 @@ import type { VibeRainRules } from '../../data/types';
 import { rotate } from '../../shared/angle';
 import { nextFloat } from '../../shared/prng';
 import { BEATS_PER_BAR, ticksIntoBar } from '../../shared/tempo';
+import { NONE } from '../none';
 import { clearOfObstacles } from '../obstacles';
 import type { SpeakerState } from '../state';
 import type { StepContext } from './types';
@@ -24,8 +25,14 @@ export function vibeRain(ctx: StepContext): void {
   }
   state.vibeRainTicks = ticksLeft - 1;
 
-  const sources = (state.speakers ?? []).filter((speaker) => speaker.plugged);
-  const perBar = rules.dropsPerBar * sources.length;
+  const speakers = state.speakers ?? NONE;
+  let plugged = 0;
+  for (const speaker of speakers) {
+    if (speaker.plugged) {
+      plugged += 1;
+    }
+  }
+  const perBar = rules.dropsPerBar * plugged;
   // On the beats, then the eighths, then the sixteenths, as the shower thickens.
   const grid = BEATS_PER_BAR * (perBar <= BEATS_PER_BAR ? 1 : perBar <= 2 * BEATS_PER_BAR ? 2 : 4);
   const inBar = ticksIntoBar(state.tick, tempo);
@@ -35,12 +42,25 @@ export function vibeRain(ctx: StepContext): void {
     }
     const end = Math.ceil(((step + 1) * perBar) / grid);
     for (let drop = Math.ceil((step * perBar) / grid); drop < end; drop++) {
-      const source = sources[drop % sources.length];
+      const source = nthPlugged(speakers, drop % plugged);
       if (source !== undefined) {
         lob(ctx, rules, source);
       }
     }
   }
+}
+
+function nthPlugged(speakers: readonly SpeakerState[], nth: number): SpeakerState | undefined {
+  let seen = 0;
+  for (const speaker of speakers) {
+    if (speaker.plugged) {
+      if (seen === nth) {
+        return speaker;
+      }
+      seen += 1;
+    }
+  }
+  return undefined;
 }
 
 function lob(

@@ -5,6 +5,7 @@ import { touches } from '../effects';
 import type { SimState } from '../state';
 import { drawBuildupPhrase, freeCarrier, inDrawnPhrase, type DrawnPhrase } from './stage-bonus';
 import type { StepContext } from './types';
+import { inRun } from './departures';
 
 // Drawn from the seed and the stage's start, so each stage of a festival has its own, and the game's draws stay as they were.
 export function twinVibesPhrase(
@@ -56,7 +57,7 @@ export function twinVibes({ state, set, tempo }: StepContext): void {
   }
   if (twins.stage === 'lying') {
     const taker = state.players.find(
-      (player) => !player.downed && player.gone !== true && touches(player, twins, rules.radius),
+      (player) => !player.downed && inRun(player) && touches(player, twins, rules.radius),
     );
     if (taker !== undefined) {
       const { id, x, y } = twins;

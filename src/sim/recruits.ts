@@ -102,7 +102,10 @@ export function recruits(ctx: StepContext): void {
     recruit.ticksLeft -= 1;
   }
   spreadRecruits(list);
+  const { width, height } = state.arena;
   for (const recruit of list) {
+    recruit.x = clamp(recruit.x, recruit.radius, width - recruit.radius);
+    recruit.y = clamp(recruit.y, recruit.radius, height - recruit.radius);
     resolveObstacles(recruit, recruit.prevX, recruit.prevY, ctx.obstacles);
   }
   let kept = 0;

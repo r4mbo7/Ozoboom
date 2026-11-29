@@ -32,12 +32,6 @@ export interface InputSnapshot {
   aimFromPointer: boolean;
 }
 
-export interface InputSource {
-  poll(): InputSnapshot;
-  rumble(strength: number, durationMs: number): void;
-  destroy(): void;
-}
-
 export type DeviceId = 'keyboardMouse' | `gamepad:${number}`;
 
 export interface InputHub {

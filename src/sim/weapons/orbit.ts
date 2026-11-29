@@ -10,12 +10,13 @@ const BODY_TICKS = 2;
 // It forgets the enemies it hit each half bar.
 const ENDLESS_PIERCE = 1e9;
 
-const isBodyOf =
-  (player: PlayerState, weaponId: string) =>
-  (projectile: ProjectileState): boolean =>
+function isBodyOf(projectile: ProjectileState, player: PlayerState, weaponId: string): boolean {
+  return (
     projectile.owner.kind === 'weapon' &&
     projectile.owner.playerId === player.id &&
-    projectile.owner.weaponId === weaponId;
+    projectile.owner.weaponId === weaponId
+  );
+}
 
 export const orbit: WeaponModule = {
   fire({ state, tempo }, player, slot, definition, { power }) {
@@ -23,12 +24,15 @@ export const orbit: WeaponModule = {
     if (effect.kind !== 'orbit') {
       throw new Error(`orbit fired for a "${effect.kind}" weapon`);
     }
-    const mine = isBodyOf(player, slot.id);
-    let bodies = state.projectiles.filter(mine);
-    const fresh = bodies.length !== effect.count;
+    let count = 0;
+    for (const projectile of state.projectiles) {
+      if (isBodyOf(projectile, player, slot.id)) {
+        count += 1;
+      }
+    }
+    const fresh = count !== effect.count;
     if (fresh) {
-      keepWhere(state.projectiles, (projectile) => !mine(projectile));
-      bodies = [];
+      keepWhere(state.projectiles, (projectile) => !isBodyOf(projectile, player, slot.id));
       for (let i = 0; i < effect.count; i++) {
         const body: ProjectileState = {
           id: state.nextEntityId,
@@ -46,13 +50,16 @@ export const orbit: WeaponModule = {
         };
         state.nextEntityId += 1;
         state.projectiles.push(body);
-        bodies.push(body);
       }
     }
     slot.phase = (slot.phase + (TWO_PI * effect.turnsPerBar) / tempo.ticksPerBar) % TWO_PI;
     const forgets = ticksIntoBar(state.tick, tempo) % (tempo.ticksPerBar / 2) === 0;
-    bodies.forEach((body, i) => {
-      const direction = unitFromAngle(slot.phase + (i * TWO_PI) / effect.count);
+    let nth = 0;
+    for (const body of state.projectiles) {
+      if (!isBodyOf(body, player, slot.id)) {
+        continue;
+      }
+      const direction = unitFromAngle(slot.phase + (nth * TWO_PI) / effect.count);
       // Past the edge of the arena too: `projectiles` leaves it there.
       body.x = player.x + direction.x * effect.orbitRadius;
       body.y = player.y + direction.y * effect.orbitRadius;
@@ -65,7 +72,8 @@ export const orbit: WeaponModule = {
       if (forgets) {
         delete body.hitIds;
       }
-    });
+      nth += 1;
+    }
     return true;
   },
 };

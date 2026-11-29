@@ -7,6 +7,7 @@ import { ola } from './ola';
 import type { SkillModule, SkillModules } from './types';
 
 export const SKILLS: SkillModules = { nova, dash, healPulse, ola, ...FULL_SKILLS };
+export const SKILL_MODULES = Object.values(SKILLS);
 
 export function skillModule(effect: SkillEffect): SkillModule<SkillEffect> {
   return SKILLS[effect.kind];

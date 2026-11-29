@@ -632,6 +632,8 @@ export interface HeavyOfferingState extends Positioned {
   ax: number;
   ay: number;
   ends: [PlayerId | null, PlayerId | null];
+  // The pile it was taken from.
+  source: number;
   // The site it touched: it falls in on the next bar.
   site?: number;
 }

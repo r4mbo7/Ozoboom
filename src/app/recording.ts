@@ -1,10 +1,11 @@
 import type { CommandSource } from '../net/types';
 import { readSlot } from '../net/wire';
-import { finite, flag, integer, list, oneOf, record, text } from '../shared/readers';
+import { isSeed } from '../shared/prng';
+import { finite, flag, list, oneOf, record, text } from '../shared/readers';
 import { EMOTES, REPLAY_BEATS, type PlayerAction, type PlayerCommand } from '../sim/commands';
 import type { PlayerSlot } from '../sim/initial-state';
 import { hashState } from '../sim/replay';
-import { PLAYER_IDS, type SimState } from '../sim/state';
+import { PLAYER_IDS, type PlayerId, type SimState } from '../sim/state';
 
 export const RECORDING_FORMAT = 1;
 
@@ -104,7 +105,18 @@ export function parseRecording(json: string): Recording {
     if (recording.format !== RECORDING_FORMAT) {
       throw new RecordingError(`Not a recording of format ${String(RECORDING_FORMAT)}`);
     }
-    const steps = list(recording.steps, (step) => list(step, readCommand));
+    if (!isSeed(recording.seed)) {
+      throw new RecordingError(`Not a seed: ${String(recording.seed)}`);
+    }
+    const players = list(recording.players, readSlot);
+    const ids = players.map((slot) => slot.id);
+    // Ids from PLAYER_IDS, each once: that also keeps the roster within the seats.
+    if (ids.length === 0 || !distinct(ids)) {
+      throw new RecordingError(
+        `A recording needs 1 to ${String(PLAYER_IDS.length)} players, each once, not ${ids.join(', ')}`,
+      );
+    }
+    const steps = list(recording.steps, (step) => readStep(step, ids));
     // The replay ends on its last step: without one, it would wait forever.
     if (steps.length === 0) {
       throw new RecordingError('A recording without any step');
@@ -114,11 +126,11 @@ export function parseRecording(json: string): Recording {
       version: text(recording.version),
       query: text(recording.query),
       trackId: text(recording.trackId),
-      seed: integer(recording.seed),
+      seed: recording.seed,
       setId: text(recording.setId),
       endless: flag(recording.endless),
       festival: flag(recording.festival),
-      players: list(recording.players, readSlot),
+      players,
       hash: text(recording.hash),
       steps,
     };
@@ -131,6 +143,20 @@ export function parseRecording(json: string): Recording {
     }
     throw error;
   }
+}
+
+// At most one command for each player of the game.
+function readStep(value: unknown, players: readonly PlayerId[]): PlayerCommand[] {
+  const commands = list(value, readCommand);
+  const ids = commands.map((command) => command.playerId);
+  if (!ids.every((id) => players.includes(id)) || !distinct(ids)) {
+    throw new RecordingError(`A step with commands for players ${ids.join(', ')}`);
+  }
+  return commands;
+}
+
+function distinct(ids: readonly PlayerId[]): boolean {
+  return new Set(ids).size === ids.length;
 }
 
 function readCommand(value: unknown): PlayerCommand {

@@ -34,7 +34,7 @@ export function drawBuildupPhrase(
   set: SetDefinition,
   stageStartTick: number,
 ): DrawnPhrase | null {
-  const { ticksPerPhrase } = setTempo(set, stageStartTick);
+  const { ticksPerPhrase } = setTempo(set);
   const graceTicks = STAGE_BONUS_GRACE_SECONDS * TICK_RATE_HZ;
   const choices: DrawnPhrase[] = [];
   let phrasesBefore = 0;

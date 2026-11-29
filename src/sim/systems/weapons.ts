@@ -173,7 +173,7 @@ function closestEnemy(
     let closestDistance = Infinity;
     for (let i = 0; i < found; i++) {
       const enemy = state.enemies[enemyGrid.result(i)];
-      if (enemy === undefined) {
+      if (enemy === undefined || enemy.hp <= 0) {
         continue;
       }
       const dx = enemy.x - player.x;

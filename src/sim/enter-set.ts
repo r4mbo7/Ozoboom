@@ -1,4 +1,5 @@
 import type { SetDefinition } from '../data/types';
+import { clamp } from '../shared/scalar';
 import type { ResolvedContent } from './content';
 import { createFlowFields } from './flow-field';
 import { createCore, createSpeakers } from './initial-state';
@@ -87,6 +88,7 @@ export function enterSet(ctx: StepContext, set: SetDefinition, spots: readonly V
   clearPotion(ctx);
   delete state.dice;
   delete state.vibeRainTicks;
+  delete state.gust;
   takeDownWalls(state);
   delete state.zones;
   delete state.puddles;
@@ -124,6 +126,9 @@ function carry(state: SimState, player: PlayerState, spot: Vec2): void {
   for (const recruit of state.recruits ?? []) {
     if (recruit.playerId === player.id) {
       moved(recruit);
+      const { width, height } = state.arena;
+      recruit.x = recruit.prevX = clamp(recruit.x, recruit.radius, width - recruit.radius);
+      recruit.y = recruit.prevY = clamp(recruit.y, recruit.radius, height - recruit.radius);
     }
   }
   for (const slot of player.weapons ?? []) {

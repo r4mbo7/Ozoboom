@@ -1,6 +1,6 @@
 import { hurtEnemy } from './effects';
 import { touchesObstacle } from './obstacles';
-import type { PlayerState, PropState, SimState, Vec2 } from './state';
+import type { PlayerId, PlayerState, PropPhase, PropState, SimState, Vec2 } from './state';
 import type { StepContext } from './systems/types';
 
 export function ownerOf(state: SimState, prop: PropState): PlayerState {
@@ -9,6 +9,46 @@ export function ownerOf(state: SimState, prop: PropState): PlayerState {
     throw new Error(`${prop.kind} ${String(prop.id)} has no owner ${String(prop.playerId)}`);
   }
   return owner;
+}
+
+// A prop of this kind is out, of this owner and in this phase when they are given: read every
+// tick, so it makes no list.
+export function hasProp(
+  props: readonly PropState[] | undefined,
+  kind: string,
+  owner?: PlayerId,
+  phase?: PropPhase,
+): boolean {
+  if (props === undefined) {
+    return false;
+  }
+  for (const prop of props) {
+    if (
+      prop.kind === kind &&
+      (owner === undefined || prop.playerId === owner) &&
+      (phase === undefined || prop.phase === phase)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function countProps(
+  props: readonly PropState[] | undefined,
+  kind: string,
+  owner: PlayerId,
+): number {
+  let count = 0;
+  if (props === undefined) {
+    return count;
+  }
+  for (const prop of props) {
+    if (prop.kind === kind && prop.playerId === owner) {
+      count += 1;
+    }
+  }
+  return count;
 }
 
 export function flyBack(prop: PropState, owner: PlayerState, speed: number): void {

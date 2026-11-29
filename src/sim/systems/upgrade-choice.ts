@@ -3,7 +3,7 @@ import { lookup } from '../content';
 import { drawOffer, drawRelics, isEligible, isWeaponOffered, openFusion } from '../draw';
 import type { PlayerState, UpgradeOffer } from '../state';
 import { pick } from '../../shared/prng';
-import { applyModifiers, refreshDerivedStats, upgradeForm } from '../stats';
+import { takeModifiers, upgradeForm } from '../stats';
 import { giveTrap } from '../trap-moves';
 import { trailDismount } from '../weapons/trail-ride';
 import { presentNextOffer } from './progression';
@@ -86,8 +86,11 @@ function takeCard(
     return true;
   }
   const rarity = offer.rarities[option] ?? 'common';
-  applyModifiers(player, upgradeForm(upgrade, rarity).modifiers);
-  refreshDerivedStats(player, lookup(content.classes, player.classId, 'class'));
+  takeModifiers(
+    player,
+    upgradeForm(upgrade, rarity).modifiers,
+    lookup(content.classes, player.classId, 'class'),
+  );
   (player.upgradeRarities ??= player.upgrades.map(() => 'common')).push(rarity);
   player.upgrades.push(upgrade.id);
   state.events.push({ type: 'upgradeChosen', playerId: player.id, upgradeId: upgrade.id });
@@ -184,13 +187,20 @@ function evolve(
   }
   const old = lookup(content.weapons, baseId, 'weapon');
   if (slot.trail !== undefined && old.effect.kind === 'trail') {
-    applyModifiers(player, trailDismount(old.effect));
-    refreshDerivedStats(player, lookup(content.classes, player.classId, 'class'));
+    takeModifiers(
+      player,
+      trailDismount(old.effect),
+      lookup(content.classes, player.classId, 'class'),
+    );
   }
   slot.id = result.id;
   slot.level = 1;
   slot.phase = 0;
   delete slot.trail;
+  delete slot.ghostTick;
+  if (result.effect.kind !== 'trail') {
+    delete slot.dashTrail;
+  }
   player.fused = [...(player.fused ?? []), result.id];
   state.events.push({
     type: 'weaponEvolved',

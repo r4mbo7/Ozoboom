@@ -2,6 +2,7 @@ import { lookup, type ResolvedContent } from '../content';
 import { touches } from '../effects';
 import type { PlayerState, SimState } from '../state';
 import { tallyOf } from '../tally';
+import { inRun } from './departures';
 import type { StepContext } from './types';
 
 export function revive({ state, content, set, tempo }: StepContext): void {
@@ -52,7 +53,7 @@ function bestHelper(
 ): { player: PlayerState; mul: number } | undefined {
   let best: { player: PlayerState; mul: number } | undefined;
   for (const ally of state.players) {
-    if (ally.downed || !touches(downed, ally, ally.radius)) {
+    if (ally.downed || !inRun(ally) || !touches(downed, ally, ally.radius)) {
       continue;
     }
     const mul = reviveMulOf(content, ally);

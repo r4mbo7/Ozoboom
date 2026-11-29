@@ -6,6 +6,7 @@ import { lookup } from './lookup';
 import type { CarriedTrap, PlayerId, PlayerState, SimState, TrapState } from './state';
 import { statValue } from './stats';
 import { keepWhere } from './effects';
+import { NONE } from './none';
 import { carriedTraps, liftNext, nearTrap } from './trap-moves';
 import type { StepContext } from './systems/types';
 
@@ -61,21 +62,27 @@ export function wearTraps({ state, set, tempo }: StepContext): void {
       continue;
     }
     const worn = wear * wearMul(player);
-    const outs: CarriedTrap[] = [];
-    for (const held of carriedTraps(player)) {
-      if (held.awaitsCord !== true) {
-        held.intensity -= worn;
-      }
-      if (held.intensity <= 0) {
-        outs.push(held);
-      }
+    let wornOut = wearCarried(player.carriedTrap, worn);
+    for (const held of player.carriedUnder ?? NONE) {
+      wornOut = wearCarried(held, worn) || wornOut;
     }
-    for (const out of outs) {
+    if (!wornOut) {
+      continue;
+    }
+    for (const out of carriedTraps(player).filter((held) => held.intensity <= 0)) {
       dropCarried(player, out);
       const { id, kind } = out;
       state.events.push({ type: 'carriedTrapWornOut', id, kind, playerId: player.id });
     }
   }
+}
+
+// Whether it went out.
+function wearCarried(held: CarriedTrap, worn: number): boolean {
+  if (held.awaitsCord !== true) {
+    held.intensity -= worn;
+  }
+  return held.intensity <= 0;
 }
 
 function dropCarried(player: PlayerState, out: CarriedTrap): void {

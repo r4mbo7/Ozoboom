@@ -15,6 +15,9 @@ const LEAVE: PlayerAction = { type: 'leave' };
 export const GUEST_BUFFER_TICKS = 2;
 // A tab paused for longer than this (under five minutes) loses its place: onFellBehind.
 export const GUEST_QUEUE_CAPACITY = 8192;
+// A command carries at most one of each of the five actions a player emits, and a guest waiting on a
+// frame sends one each animation frame for the same tick: past this, the rest of that tick's are dropped.
+export const MAX_GUEST_ACTIONS_PER_TICK = 16;
 const HOST_COMMAND_WINDOW = 64;
 const HASH_RING_SIZE = 4;
 
@@ -104,12 +107,18 @@ export function createHostSource(
     guest.playing = true;
     const target = Math.max(at, tick);
     const index = target % HOST_COMMAND_WINDOW;
+    // Only the host says a player left.
+    const actions = command.actions.filter((action) => action.type !== 'leave');
     const slot = guest.ring[index];
     if (slot?.tick === target) {
       slot.input = command.input;
-      slot.actions.push(...command.actions);
+      slot.actions.push(...actions.slice(0, MAX_GUEST_ACTIONS_PER_TICK - slot.actions.length));
     } else {
-      guest.ring[index] = { tick: target, input: command.input, actions: [...command.actions] };
+      guest.ring[index] = {
+        tick: target,
+        input: command.input,
+        actions: actions.slice(0, MAX_GUEST_ACTIONS_PER_TICK),
+      };
     }
   }
 

@@ -91,7 +91,9 @@ const DEVICES: readonly GameDevice[] = ['keyboardMouse', 'gamepad', 'touch'];
 const OUTCOMES: readonly GameOutcome[] = ['won', 'core', 'downed', 'quit', 'interrupted'];
 const ID = /^[a-z0-9-]{1,24}$/;
 const VERSION = /^[a-z0-9.-]{1,40}$/;
-const DIGITS = /^\d{1,9}$/;
+const DIGITS = /^\d+$/;
+// Far above any real count; `parseDropsBlob` reads back through the same bound what the Worker wrote.
+const MAX_COUNT = 999_999_999;
 const MAX_PLAYERS = 4;
 // A quote would carry text the game did not write: the game scrubs them, the Worker checks it did.
 const CRASH_MESSAGE = new RegExp(`^[^"\`«»“”\\p{Cc}]{0,${String(CRASH_MESSAGE_LENGTH)}}$`, 'u');
@@ -139,8 +141,8 @@ export function parseGameEvent(json: string): GameEvent | null {
   const ends =
     event === 'end' &&
     isOneOf(outcome, OUTCOMES) &&
-    isCount(tier, 0, Infinity) &&
-    isCount(seconds, 0, Infinity);
+    isCount(tier, 0, MAX_COUNT) &&
+    isCount(seconds, 0, MAX_COUNT);
   if (!ends) return null;
   const ended: GameEnd = { event, ...game, outcome, tier, seconds };
   if (!('drops' in value)) return ended;
@@ -158,8 +160,8 @@ function isDrops(value: unknown): value is GameDrop[] {
 function isDrop(drop: Record<string, unknown>): drop is Record<string, unknown> & GameDrop {
   return (
     isId(drop.stage) &&
-    isCount(drop.tier, 0, Infinity) &&
-    isCount(drop.bars, 1, Infinity) &&
+    isCount(drop.tier, 0, MAX_COUNT) &&
+    isCount(drop.bars, 1, MAX_COUNT) &&
     typeof drop.bossFell === 'boolean'
   );
 }

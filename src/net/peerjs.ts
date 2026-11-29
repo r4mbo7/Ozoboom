@@ -8,7 +8,7 @@ import type { NetMessage, PeerId, Transport } from './types';
 export type PeerTransportOptions = (
   { role: 'host'; code: string } | { role: 'guest'; code: string }
 ) & {
-  // Failures after the transport is returned: broker lost, channel error, malformed message.
+  // Failures after the transport is returned: broker lost, or the guest's link to the host broken.
   onError: (error: Error) => void;
   // Server given as `host:port[/path]`; defaults to VITE_PEER_SERVER, then to the public broker.
   server?: string;
@@ -72,6 +72,16 @@ export async function createPeerTransport(options: PeerTransportOptions): Promis
     }
   };
 
+  // On the host, one guest's fault drops only that guest: its close emits 'left'.
+  const fault = (connection: DataConnection, context: string, error: unknown): void => {
+    if (options.role === 'host') {
+      console.warn(describeError(context, error).message);
+      connection.close();
+    } else {
+      fail(context, error);
+    }
+  };
+
   const peer: Peer =
     options.role === 'host'
       ? new PeerClass(hostPeerId(options.code), peerOptions)
@@ -84,7 +94,7 @@ export async function createPeerTransport(options: PeerTransportOptions): Promis
       try {
         message = decodeMessage(data);
       } catch (error) {
-        fail(`malformed message from ${remote}`, error);
+        fault(connection, `malformed message from ${remote}`, error);
         return;
       }
       for (const listener of [...messageListeners]) {
@@ -92,7 +102,7 @@ export async function createPeerTransport(options: PeerTransportOptions): Promis
       }
     });
     connection.on('error', (error) => {
-      fail(`connection with ${remote}`, error);
+      fault(connection, `connection with ${remote}`, error);
     });
     connection.on('close', () => {
       if (connections.get(remote) === connection) {
@@ -105,6 +115,7 @@ export async function createPeerTransport(options: PeerTransportOptions): Promis
   };
 
   const registerOpen = (connection: DataConnection): void => {
+    connections.get(connection.peer)?.close();
     connections.set(connection.peer, connection);
     for (const listener of [...peerListeners]) {
       listener(connection.peer, 'joined');
@@ -206,7 +217,7 @@ export async function createPeerTransport(options: PeerTransportOptions): Promis
 
   const push = (connection: DataConnection, message: NetMessage): void => {
     Promise.resolve(connection.send(encodeMessage(message))).catch((error: unknown) => {
-      fail(`sending ${message.type} to ${connection.peer}`, error);
+      fault(connection, `sending ${message.type} to ${connection.peer}`, error);
     });
   };
 

@@ -150,13 +150,17 @@ export function applyDerivedStats(
   player.speed = statValue(player, 'speedMul', definition.speed);
 }
 
-export function refreshDerivedStats(
+// The hp follows the max hp the modifiers add, not the derived one: an Intolérant's suppression
+// holds that one down, and the card's hp would be lost when it ends.
+export function takeModifiers(
   player: PlayerState,
+  modifiers: readonly StatModifier[],
   definition: Pick<ClassDefinition, 'maxHp' | 'speed'>,
 ): void {
-  const previousMaxHp = player.maxHp;
+  const maxHpAdded = player.modifiers.maxHpAdd ?? 0;
+  applyModifiers(player, modifiers);
   applyDerivedStats(player, definition);
-  player.hp += player.maxHp - previousMaxHp;
+  player.hp += (player.modifiers.maxHpAdd ?? 0) - maxHpAdded;
 }
 
 export function onlyGrowsDash(content: Pick<GameContent, 'upgrades'>, id: string): boolean {

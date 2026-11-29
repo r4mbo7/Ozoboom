@@ -1,5 +1,6 @@
+import { keepWhere } from './effects';
 import { lookup } from './lookup';
-import type { BoostModifier, PlayerState } from './state';
+import type { BoostModifier, PlayerBoost, PlayerState } from './state';
 import { applyDerivedStats } from './stats';
 import type { StepContext } from './systems/types';
 
@@ -43,15 +44,18 @@ export function playerBoosts({ state, content }: StepContext): void {
         state.events.push({ type: 'playerBoostEnded', playerId: player.id, boost: boost.id });
       }
     }
-    const running = boosts.filter((boost) => boost.ticksLeft > 0);
-    if (running.length === boosts.length) {
+    const before = boosts.length;
+    keepWhere(boosts, runs);
+    if (boosts.length === before) {
       continue;
     }
-    if (running.length === 0) {
+    if (boosts.length === 0) {
       delete player.boosts;
-    } else {
-      player.boosts = running;
     }
     applyDerivedStats(player, lookup(content.classes, player.classId, 'class'));
   }
+}
+
+function runs(boost: PlayerBoost): boolean {
+  return boost.ticksLeft > 0;
 }
