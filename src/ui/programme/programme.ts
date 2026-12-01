@@ -16,8 +16,8 @@ import { breakableName, gluedName } from './word-break';
 
 export interface ProgrammeScreen {
   readonly element: HTMLElement;
-  // On its first tab and first entry.
-  open(): void;
+  // On its first tab and first entry, or on the entry `at` names, back from a chill on that stage.
+  open(at?: { readonly tab: string; readonly entry: string }): void;
   handle(edges: MenuIntents): void;
   setDevice(device: InputDevice): void;
 }
@@ -226,6 +226,8 @@ export function createProgramme(
   let stops: readonly HTMLElement[] = [];
   let selected = 0;
   let device: InputDevice = 'none';
+  // The selected stage plays: confirm now takes « Chill on this stage ».
+  let heard = false;
 
   function entriesOf(tab: ProgrammeTab): readonly ProgrammeEntry[] {
     const known = made.get(tab.id);
@@ -251,14 +253,45 @@ export function createProgramme(
       return;
     }
     const shown = prompts.for(device);
-    sheet.show(entry, device === 'touch' ? null : shown.confirm, shown.style);
+    const listen = entry.listen;
+    const played =
+      listen === undefined
+        ? entry
+        : {
+            ...entry,
+            listen: () => {
+              hear(entry);
+            },
+          };
+    sheet.show(played, device === 'touch' ? null : shown.confirm, shown.style, heard);
     fitNames(sheet.element, '.ui-programme__title');
     sheet.paint();
+  }
+
+  function hear(entry: ProgrammeEntry): void {
+    entry.listen?.();
+    if (entry.chill !== undefined && !heard) {
+      heard = true;
+      showSheet();
+    }
+  }
+
+  function confirm(): void {
+    const entry = entriesOf(currentTab())[selected];
+    if (entry === undefined) {
+      return;
+    }
+    if (heard && entry.chill !== undefined) {
+      entry.chill();
+    } else {
+      hear(entry);
+    }
   }
 
   function select(index: number): void {
     if (index !== selected) {
       art.quiet();
+      heard = false;
     }
     selected = index;
     picked.set(currentTab().id, index);
@@ -383,6 +416,7 @@ export function createProgramme(
     grid.setAttribute('aria-label', tab.title());
     board.dataset.tab = tab.id;
     art.quiet();
+    heard = false;
     tabBoard = boardOf(tab);
     if (tabBoard === null) {
       tiles = entriesOf(tab).map(tileOf);
@@ -415,11 +449,17 @@ export function createProgramme(
 
   return {
     element,
-    open() {
+    open(at) {
       picked.clear();
       boards.clear();
       showKeys();
-      showTab(0);
+      const tab = tabs.findIndex(({ id }) => id === at?.tab);
+      const opened = tabs[tab];
+      if (at !== undefined && opened !== undefined) {
+        const entry = entriesOf(opened).findIndex(({ id }) => id === at.entry);
+        picked.set(opened.id, Math.max(entry, 0));
+      }
+      showTab(Math.max(tab, 0));
     },
     handle(edges) {
       if (edges.back) {
@@ -442,7 +482,7 @@ export function createProgramme(
         }
       }
       if (edges.confirm) {
-        entriesOf(currentTab())[selected]?.listen?.();
+        confirm();
       }
     },
     setDevice(next) {

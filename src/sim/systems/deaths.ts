@@ -145,6 +145,9 @@ function dropBossRows(ctx: StepContext, boss: EnemyState, at: Vec2): void {
 }
 
 function offerRelics({ state, content }: StepContext): boolean {
+  if (state.noChoice === true) {
+    return false;
+  }
   let offered = false;
   for (const player of state.players) {
     if (!inRun(player)) {

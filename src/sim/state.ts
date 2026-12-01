@@ -54,6 +54,8 @@ export interface SetProgress {
   segmentStartTick: number;
   // The tick the drop's last boss fell, when a buildup follows: the drop plays on to `dropEndTick`.
   bossesDownTick?: number;
+  // A chill's drops (#600): each ends this many bars after it starts, with no boss to wait on.
+  dropBars?: number;
   // The tick the last boss first fell and its tier started over; null until then.
   endlessFromTick?: number | null;
   // The origin of its beats, bars and phrases (ADR 0018); absent means 0.
@@ -930,8 +932,11 @@ export interface SimState {
   summon?: SummonState;
   // The drop goes on until none is left.
   bossesDue?: number;
-  // A dev link's empty stage (`&noEnemies`): no bad vibe spawns, no boss comes, a drop plays on.
+  // An empty stage, a chill's or a dev link's (`&noEnemies`): no bad vibe spawns, no boss comes, a
+  // drop plays on unless `SetProgress.dropBars` ends it.
   noEnemies?: true;
+  // A run without card choices, a chill or a dev link's (`&noChoice`): no relic nor level card is offered.
+  noChoice?: true;
   // What the bad vibes gain at spawn on top of their own scaling.
   enemyScale?: EnemyScale;
   festival?: FestivalState;

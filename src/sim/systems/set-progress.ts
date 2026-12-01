@@ -60,10 +60,13 @@ function isSegmentOver(state: SimState, tier: TierDefinition, tempo: Tempo): boo
   }
 }
 
-// The bar line a drop ends on once its last boss fell: the first a beat after the fall at least, so
-// that the music filters out over it, and never before the beats a card choice played again on the
-// line it was to end on. Null before the fall, and where no buildup follows.
+// The bar line a drop ends on once its last boss fell: the first a beat after the fall at least, and
+// never before the beats a card choice played again on the line it was to end on. Null before the fall, and where no buildup follows.
+// A chill's drop ends on its own bars.
 export function dropEndTick(progress: SetProgress, tempo: Tempo): number | null {
+  if (progress.dropBars !== undefined) {
+    return progress.segmentStartTick + progress.dropBars * tempo.ticksPerBar;
+  }
   if (progress.bossesDownTick === undefined) {
     return null;
   }
@@ -77,10 +80,10 @@ export function dropEndTick(progress: SetProgress, tempo: Tempo): number | null 
   return tempo.originTick + (barOfTick(earliest - 1, tempo) + 1) * tempo.ticksPerBar;
 }
 
-// Without bad vibes, the drop's boss never falls: the drop plays on.
+// Without bad vibes, the drop's boss never falls: the drop plays on, unless its bars end it.
 export function bossLeft(state: SimState): boolean {
   return (
-    state.noEnemies === true ||
+    (state.noEnemies === true && state.set.dropBars === undefined) ||
     state.bossesDue !== undefined ||
     state.enemies.some((enemy) => enemy.isBoss)
   );

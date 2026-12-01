@@ -29,6 +29,8 @@ export interface ClassCursorActions {
   launch(): void;
   // The first seat steps back out of the screen.
   back(): void;
+  // In an online room, which holds who is ready and starts the set: a seat locks in or unlocks.
+  ready?(playerId: PlayerId, ready: boolean): void;
 }
 
 // What the screen tells of its grid, and the row of buttons under it, which only the first seat walks.
@@ -49,6 +51,8 @@ export interface ClassCursors {
   // choosing leaves, the others launch.
   follow(seats: readonly PickerSeat[]): void;
   isReady(playerId: PlayerId): boolean;
+  // In an online room: the seats ready, as the room tells.
+  sync(ready: readonly PlayerId[]): void;
   // The first seat not ready yet, null while one seat or none plays, or once all are.
   waiting(seats: readonly PickerSeat[]): PickerSeat | null;
   // True when a seat locked or unlocked its pick.
@@ -57,7 +61,7 @@ export interface ClassCursors {
   click(seats: readonly PickerSeat[], classId: string): void;
   // The seat not ready yet that a press on the launch button confirms, if any.
   presser(seats: readonly PickerSeat[], by: LaunchPresser): PickerSeat | null;
-  // Confirms the presser's pick, as confirming on its card does.
+  // Confirms the presser's pick, as confirming on its card does; online, a ready seat unlocks.
   pressLaunch(seats: readonly PickerSeat[], by: LaunchPresser): void;
 }
 
@@ -74,6 +78,18 @@ export function createClassCursors(
   actions: ClassCursorActions,
 ): ClassCursors {
   const ready = new Set<PlayerId>();
+  // Online, what this screen told the room and the room has not answered yet.
+  const pending = new Map<PlayerId, boolean>();
+
+  function tellRoom(playerId: PlayerId, locked: boolean): void {
+    pending.set(playerId, locked);
+    if (locked) {
+      ready.add(playerId);
+    } else {
+      ready.delete(playerId);
+    }
+    actions.ready?.(playerId, locked);
+  }
 
   // The seats of this frame, each move written at once: the next seat steps past it.
   function pick(seats: PickerSeat[], seat: PickerSeat, classId: string): void {
@@ -90,9 +106,15 @@ export function createClassCursors(
     }
   }
 
+  // Alone, confirming launches: online, it invites a friend, since a room needs two to play.
   function lock(seat: PickerSeat, seats: readonly PickerSeat[]): void {
     if (seats.length < 2) {
       actions.launch();
+      return;
+    }
+    // Ready here at once, so a back before the room answers unlocks rather than leaves.
+    if (actions.ready !== undefined) {
+      tellRoom(seat.playerId, true);
       return;
     }
     ready.add(seat.playerId);
@@ -133,8 +155,16 @@ export function createClassCursors(
     const first = seat.playerId === seats[0]?.playerId;
     if (ready.has(seat.playerId)) {
       if (edges.back) {
-        ready.delete(seat.playerId);
+        if (actions.ready === undefined) {
+          ready.delete(seat.playerId);
+        } else {
+          tellRoom(seat.playerId, false);
+        }
         return true;
+      }
+      // Online, the seat still walks the buttons, to unlock on the launch button.
+      if (first && actions.ready !== undefined) {
+        grid.buttons(edges);
       }
       return false;
     }
@@ -169,6 +199,7 @@ export function createClassCursors(
   return {
     open() {
       ready.clear();
+      pending.clear();
     },
     // A seat that left takes its « Prêt » with it; when every seat still there is ready, even one left
     // alone, the game starts.
@@ -178,11 +209,30 @@ export function createClassCursors(
           ready.delete(playerId);
         }
       }
-      if (ready.size > 0) {
+      if (ready.size > 0 && actions.ready === undefined) {
         launchOnceAllReady(seats);
       }
     },
     isReady: (playerId) => ready.has(playerId),
+    sync(next) {
+      const told = new Set(next);
+      for (const [playerId, locked] of pending) {
+        if (told.has(playerId) === locked) {
+          pending.delete(playerId);
+        }
+      }
+      ready.clear();
+      for (const playerId of told) {
+        if (pending.get(playerId) !== false) {
+          ready.add(playerId);
+        }
+      }
+      for (const [playerId, locked] of pending) {
+        if (locked) {
+          ready.add(playerId);
+        }
+      }
+    },
     waiting(seats) {
       return seats.length < 2 ? null : (seats.find((seat) => !ready.has(seat.playerId)) ?? null);
     },
@@ -213,9 +263,14 @@ export function createClassCursors(
     },
     presser,
     pressLaunch(seats, by) {
-      const seat = presser(seats, by);
-      if (seat !== null) {
+      const seat = by === 'cursor' ? seats[0] : mouseSeat(seats);
+      if (seat === undefined) {
+        return;
+      }
+      if (!ready.has(seat.playerId)) {
         lock(seat, seats);
+      } else if (actions.ready !== undefined) {
+        tellRoom(seat.playerId, false);
       }
     },
   };

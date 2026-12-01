@@ -1,6 +1,6 @@
 import type { TeaserDefinition } from '../data/types';
 import type { DeviceId, InputDevice, MenuIntents } from '../input/intents';
-import { defaultName, t } from '../shared/i18n';
+import { defaultName, listOf, t } from '../shared/i18n';
 import { PLAYER_IDS, type PlayerId } from '../sim/state';
 import {
   type ClassInfo,
@@ -19,7 +19,8 @@ import { createButtonRow } from './button-row';
 import { NO_MENU_INTENTS } from './navigation';
 import { type DrivenSeat, createClassCursors } from './class-cursors';
 import { createSeatInputs, unplugged } from './seat-input';
-import { createClassHero, createInvite, createSeatSheet } from './seat-sheet';
+import { createClassHero, createInvite, createRoomInvite, createSeatSheet } from './seat-sheet';
+import { seatTag } from './lobby-model';
 import type { Prompts } from './prompts';
 import type { ClassPickerModel, CreatePortrait, PickerSeat, UiFrame } from './types';
 
@@ -34,6 +35,14 @@ export interface ClassPickerActions {
   confirm(): void;
   learn(): void;
   leave(): void;
+  // In an online room, which holds who is ready and starts the set.
+  room?: RoomPickerActions;
+}
+
+export interface RoomPickerActions {
+  // The own seat locks in its character, or unlocks it.
+  ready(ready: boolean): void;
+  rename(name: string): void;
 }
 
 export interface ClassPickerScreen {
@@ -100,12 +109,19 @@ export function createClassPicker(
   header.append(el('h2', 'ui-lobby__title', t('Pick your character')));
 
   const hero = createClassHero(classes, portrait);
-  const sheets = PLAYER_IDS.map((playerId) => createSeatSheet(playerId, classes, portrait));
+  const sheets = PLAYER_IDS.map((playerId) =>
+    createSeatSheet(playerId, classes, portrait, (name) => {
+      actions.room?.rename(name);
+    }),
+  );
   // Never seen: a disc stands in for their portraits.
   const heroTwin = createClassHero(classes, () => swatchPortrait(classes));
   const sheetTwin = createSeatSheet(0, classes, () => swatchPortrait(classes));
   sheetTwin.element.dataset.slot = 's0';
   const invite = createInvite();
+  // Friends join a room from their own device, with its code.
+  const roomInvite = actions.room === undefined ? null : createRoomInvite();
+  const inviteElement = roomInvite?.element ?? invite.element;
 
   const row = el('div', 'ui-classcards');
   row.setAttribute('aria-label', t('Classes'));
@@ -130,7 +146,7 @@ export function createClassPicker(
     card.addEventListener('click', (event) => {
       event.stopPropagation();
       if (model.seats.length > 0) {
-        cursors.click(model.seats, entry.id);
+        cursors.click(cursorSeats(), entry.id);
         paint();
       } else if (entry.id === model.classId) {
         actions.confirm();
@@ -166,7 +182,7 @@ export function createClassPicker(
     if (model.seats.length === 0) {
       actions.confirm();
     } else {
-      cursors.pressLaunch(model.seats, cursorPress ? 'cursor' : 'mouse');
+      cursors.pressLaunch(cursorSeats(), cursorPress ? 'cursor' : 'mouse');
       paint();
     }
   });
@@ -176,17 +192,26 @@ export function createClassPicker(
   back.addEventListener('click', () => {
     actions.leave();
   });
-  const buttons = createButtonRow(row, [endless.toggle.button, confirm, learn, back]);
+  const buttons = createButtonRow(row, [
+    ...(roomInvite === null ? [] : [roomInvite.copy]),
+    endless.toggle.button,
+    confirm,
+    learn,
+    back,
+  ]);
   const footer = el('div', 'ui-lobby__actions');
   // In the row of the buttons: the picker already fills the height of a laptop screen.
   footer.append(endless.toggle.button, confirm, learn, back);
+  // Online, who the room still waits for, under the buttons.
+  const status = el('p', 'ui-launch__status');
+  status.setAttribute('aria-live', 'polite');
   const hint = el('p', 'ui-hint');
   // The sheets of the players together: laid out by the picks, or stacked in a column of their own.
   const seatsBox = el('div', 'ui-picks__seats');
   const picks = el('div', 'ui-picks');
-  picks.append(hero.element, seatsBox, invite.element, row);
+  picks.append(hero.element, seatsBox, inviteElement, row);
   const body = el('div', 'ui-lobby__body');
-  body.append(header, landscapeNotice(), picks, footer, hint);
+  body.append(header, landscapeNotice(), picks, footer, status, hint);
   element.append(body);
   // On the next frame, as the cards: a sheet changes width with the screen, and a sheet joins.
   if (typeof ResizeObserver !== 'undefined') {
@@ -258,13 +283,66 @@ export function createClassPicker(
         actions.leaveSeat(playerId);
       },
       launch() {
-        actions.confirm();
+        if (roomInvite === null) {
+          actions.confirm();
+        } else {
+          roomInvite.invite();
+        }
       },
       back() {
         actions.leave();
       },
+      ...(actions.room === undefined
+        ? {}
+        : {
+            ready(_playerId: PlayerId, ready: boolean) {
+              actions.room?.ready(ready);
+            },
+          }),
     },
   );
+
+  // Online, this device plays one seat: its cursor walks the buttons and the mouse plays it.
+  function ownSeat(): PickerSeat | undefined {
+    const own = model.room?.seats.find((seat) => !seat.remote);
+    return own === undefined
+      ? undefined
+      : model.seats.find((seat) => seat.playerId === own.playerId);
+  }
+
+  function cursorSeats(): readonly PickerSeat[] {
+    const own = ownSeat();
+    return own === undefined ? model.seats : [own, ...model.seats.filter((seat) => seat !== own)];
+  }
+
+  function seatName(playerId: PlayerId): string {
+    const seat = model.room?.seats.find((one) => one.playerId === playerId);
+    return seat === undefined || seat.name === '' ? defaultName(playerId) : seat.name;
+  }
+
+  // Alone, the room waits for a friend; then for the others, and last for this seat.
+  function roomStatus(own: PickerSeat): string {
+    if (model.seats.length < 2) {
+      return t('Waiting for a player');
+    }
+    const others = model.seats
+      .filter((seat) => seat !== own && !cursors.isReady(seat.playerId))
+      .map((seat) => seatName(seat.playerId));
+    if (others.length > 0) {
+      return t('Waiting for {players}', { players: listOf(others) });
+    }
+    return cursors.isReady(own.playerId) ? '' : t('Everyone is waiting for you');
+  }
+
+  function syncRoom(): void {
+    if (model.room !== undefined) {
+      cursors.sync(model.room.seats.filter((seat) => seat.ready).map((seat) => seat.playerId));
+    }
+  }
+
+  function typing(): boolean {
+    return sheets.some((seatSheet) => seatSheet.field === document.activeElement);
+  }
 
   // Its first frame shows the cards and sheets at their size: measured in the task that shows the
   // screen, not by the resize observers a frame later.
@@ -279,9 +357,17 @@ export function createClassPicker(
     return model.seats.length > 1;
   }
 
-  // Never on a touch screen, which has no device of its own to join with.
+  // Online, nobody joined yet.
+  function alone(): boolean {
+    return roomInvite !== null && !together();
+  }
+
+  // Never on a touch screen, which has no device of its own to join with; online, friends join
+  // from theirs.
   function joinable(): boolean {
-    return device !== 'touch' && model.seats.length < PLAYER_IDS.length;
+    return (
+      (model.room !== undefined || device !== 'touch') && model.seats.length < PLAYER_IDS.length
+    );
   }
 
   function paintHint(): void {
@@ -300,10 +386,16 @@ export function createClassPicker(
           keys: [shown.confirm],
           label: confirmLabel(),
         },
-        { keys: [shown.back], label: t('back') },
+        { keys: [shown.back], label: leaves() ? t('leave') : t('back') },
       ],
       shown.style,
     );
+  }
+
+  // Online, back leaves the room, once the own pick is unlocked.
+  function leaves(): boolean {
+    const own = ownSeat();
+    return own !== undefined && !cursors.isReady(own.playerId);
   }
 
   function confirmLabel(): string {
@@ -314,10 +406,15 @@ export function createClassPicker(
     if (focused === learn) {
       return t('learn');
     }
-    if (focused === back) {
+    if (focused === back || (focused !== null && focused === roomInvite?.copy)) {
       return t('confirm');
     }
-    return together() && (focused === null || focused === confirm) ? t('ready') : t('start');
+    if (alone() && (focused === null || focused === confirm)) {
+      return t('invite');
+    }
+    return (together() || model.room !== undefined) && (focused === null || focused === confirm)
+      ? t('ready')
+      : t('start');
   }
 
   function paintHero(classId: string): void {
@@ -378,13 +475,24 @@ export function createClassPicker(
       }
       seatSheet.element.dataset.slot = slotOf(seats, seat.playerId);
       seatSheet.show(chosen, cursors.isReady(seat.playerId));
+      const inRoom = model.room?.seats.find((one) => one.playerId === seat.playerId);
+      if (inRoom !== undefined) {
+        seatSheet.name(seatName(seat.playerId), seatTag(inRoom), !inRoom.remote);
+      }
     }
     paintInvite();
   }
 
   function paintInvite(): void {
-    invite.element.hidden = !joinable();
-    invite.element.dataset.slot = inviteSlot(model.seats);
+    inviteElement.hidden = !joinable();
+    if (roomInvite !== null) {
+      // Alone, the launch button copies the link.
+      roomInvite.copy.hidden = !joinable() || alone();
+    }
+    inviteElement.dataset.slot = inviteSlot(model.seats);
+    if (model.room !== undefined) {
+      roomInvite?.show(model.room.code, model.room.link);
+    }
   }
 
   // Alone, the cards are radios. Together, each card under a cursor wears its seat's ring and
@@ -413,7 +521,7 @@ export function createClassPicker(
       } else {
         card.dataset.seat = String(holder.playerId + 1);
         card.setAttribute('aria-disabled', 'true');
-        card.setAttribute('aria-label', `${t(entry.name)}, ${defaultName(holder.playerId)}`);
+        card.setAttribute('aria-label', `${t(entry.name)}, ${seatName(holder.playerId)}`);
       }
       card.toggleAttribute('data-ready', holder !== undefined && cursors.isReady(holder.playerId));
     });
@@ -423,32 +531,58 @@ export function createClassPicker(
     const { stage } = model;
     const oneScene = stage === null;
     const night = oneScene ? 'stage' : nightOf(stage);
-    const waiting = cursors.waiting(model.seats);
-    setText(
-      confirmText,
-      waiting === null
-        ? launchLabel(night)
-        : t('Waiting for {name}', { name: defaultName(waiting.playerId) }),
-    );
-    setText(
-      confirmMore,
-      oneScene || waiting !== null ? '' : launchDetail(night, stage.stages, stage.stageId),
-    );
-    confirm.setAttribute(
-      'aria-disabled',
-      String(
-        waiting !== null &&
-          cursors.presser(model.seats, 'cursor') === null &&
-          cursors.presser(model.seats, 'mouse') === null,
-      ),
-    );
+    const seats = cursorSeats();
+    const waiting = cursors.waiting(seats);
+    const own = ownSeat();
+    if (own !== undefined) {
+      // Online, alone, the button invites a friend; then it locks this seat's pick in, and takes it
+      // back.
+      setText(
+        confirmText,
+        alone()
+          ? t('Invite a friend')
+          : cursors.isReady(own.playerId)
+            ? t('Change character')
+            : t('Ready'),
+      );
+      setText(confirmMore, '');
+      confirm.setAttribute('aria-disabled', 'false');
+    } else {
+      setText(
+        confirmText,
+        waiting === null
+          ? launchLabel(night)
+          : t('Waiting for {name}', { name: seatName(waiting.playerId) }),
+      );
+      setText(
+        confirmMore,
+        oneScene || waiting !== null ? '' : launchDetail(night, stage.stages, stage.stageId),
+      );
+      confirm.setAttribute(
+        'aria-disabled',
+        String(
+          waiting !== null &&
+            cursors.presser(seats, 'cursor') === null &&
+            cursors.presser(seats, 'mouse') === null,
+        ),
+      );
+    }
+    setText(status, own === undefined ? '' : roomStatus(own));
+    status.hidden = status.textContent === '';
     for (const go of goes) {
       go.set(launchLabel(night));
     }
     // The tutorial takes the place of the endless switch, which the scene screen asks for.
     endless.set(model.endless, oneScene);
-    learn.hidden = oneScene || together();
-    setText(back, oneScene ? t('Back to the title') : t('Back to the stage'));
+    learn.hidden = oneScene || together() || model.room !== undefined;
+    setText(
+      back,
+      model.room !== undefined
+        ? t('Leave the room')
+        : oneScene
+          ? t('Back to the title')
+          : t('Back to the stage'),
+    );
   }
 
   function paint(): void {
@@ -476,12 +610,14 @@ export function createClassPicker(
       buttons.reset();
       inputs.clear();
       cursors.open();
+      syncRoom();
       paint();
       layOutDue = true;
     },
     setModel(next) {
       model = next;
       inputs.keep(next.seats);
+      syncRoom();
       cursors.follow(next.seats);
       paint();
       if (layOutDue && element.offsetWidth > 0) {
@@ -497,6 +633,15 @@ export function createClassPicker(
       }
     },
     update(edges, frame) {
+      if (model.room !== undefined) {
+        const own = ownSeat();
+        if (own !== undefined && !typing()) {
+          drive(
+            cursorSeats().map((seat) => ({ seat, edges: seat === own ? edges : NO_MENU_INTENTS })),
+          );
+        }
+        return;
+      }
       const gone = unplugged(frame.devices, model.seats);
       if (gone !== null) {
         actions.leaveSeat(gone);

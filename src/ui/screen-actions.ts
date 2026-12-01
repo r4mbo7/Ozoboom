@@ -141,7 +141,9 @@ export function lobbyActions(
     | 'onChooseNight'
     | 'onCreateRoom'
     | 'onJoinRoom'
-    | 'onLaunch'
+    | 'onSeatReady'
+    | 'onRoomScreen'
+    | 'onLaunchRoom'
     | 'onLeaveLobby'
   >,
   shown: Once,
@@ -165,9 +167,15 @@ export function lobbyActions(
     joinRoom(code) {
       callbacks.onJoinRoom(code);
     },
-    launch: shown.once(() => {
-      callbacks.onLaunch();
-    }),
+    seatReady(ready) {
+      callbacks.onSeatReady(ready);
+    },
+    roomScreen(screen) {
+      callbacks.onRoomScreen(screen);
+    },
+    launch() {
+      callbacks.onLaunchRoom();
+    },
     leave: shown.once(() => {
       callbacks.onLeaveLobby();
     }),

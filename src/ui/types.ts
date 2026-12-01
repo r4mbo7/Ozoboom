@@ -60,6 +60,8 @@ export interface StagePickerModel {
   festival?: boolean;
   // Already seated, back from the characters: the button says "characters" from two on.
   players?: number;
+  // In an online room: the host picks, a guest watches.
+  room?: 'host' | 'guest';
 }
 
 // A player of this screen, who picks with their own device.
@@ -77,6 +79,15 @@ export interface ClassPickerModel {
   stage: StagePickerModel | null;
   endless: boolean;
   seats: readonly PickerSeat[];
+  // In an online room: who sits where, and the code that invites the next one.
+  room?: ClassPickerRoom;
+}
+
+export interface ClassPickerRoom {
+  readonly role: 'host' | 'guest';
+  readonly code: string;
+  readonly link: string;
+  readonly seats: readonly LobbySeat[];
 }
 
 // A class drawn alive by the game: the ui places it, the app makes it (the ui cannot draw the game).
@@ -95,14 +106,19 @@ export interface LobbySeat {
   classId: string;
   remote: boolean;
   host: boolean;
+  // Locked in on the character screen.
+  ready: boolean;
 }
+
+// The host picks the stage, then everyone their character.
+export type RoomScreen = 'stage' | 'class';
 
 export interface LobbyModel {
   role: 'host' | 'guest';
   code: string | null;
   link: string | null;
   seats: readonly LobbySeat[];
-  canLaunch: boolean;
+  screen: RoomScreen;
   error: string | null;
   // Only the host can change the stage, the endless set and the festival.
   stages?: readonly StageCard[];
@@ -182,6 +198,8 @@ export interface UiCallbacks {
   onPaintMask?(canvas: HTMLCanvasElement, enemyId: string): void;
   // Plays a stage's music as a game plays it, from the Programme; null gives the title music back.
   onListenStage?(setId: string | null): void;
+  // Opens a stage to chill on, from the Programme's Map (#600).
+  onChillStage?(setId: string): void;
   // Paints a class standing still, filling the canvas: the Programme's portraits of characters.
   onPaintClass?(canvas: HTMLCanvasElement, classId: string): void;
   // Plays a class's special as the game sounds it when cast.
@@ -222,7 +240,12 @@ export interface UiCallbacks {
   onConfirmStage(): void;
   // Back to the title.
   onLeaveStagePicker(): void;
-  onLaunch(): void;
+  // Online: the own seat locks in its character, or unlocks it.
+  onSeatReady(ready: boolean): void;
+  // Online, host only: the room goes back to the characters, or on to the stages.
+  onRoomScreen(screen: RoomScreen): void;
+  // Online, host only, on the stages: the set starts, every seat ready.
+  onLaunchRoom(): void;
   onLeaveLobby(): void;
   onLeaveNotice(): void;
   // Set, it shows « Ton avis » and takes the menu intents until the form closes; `details` prefills it.
@@ -236,6 +259,8 @@ export interface UiCallbacks {
   // Closes the game. Absent, the title has no Quit entry: a browser closes its own tab.
   onQuitApp?(): void;
 }
+
+export type GameKind = 'run' | 'tutorial' | 'chill';
 
 export interface Ui {
   showTitle(options: {
@@ -257,8 +282,10 @@ export interface Ui {
   showLobby(model: LobbyModel): void;
   updateLobby(model: LobbyModel): void;
   showNotice(notice: Notice, details: string): void;
-  // A tutorial game asks the player its gestures one by one.
-  showGame(tutorial: boolean): void;
+  // A tutorial game asks the player its gestures one by one; a chill shows no HUD but the touch pause.
+  showGame(kind: GameKind): void;
+  // The Programme's Map on that stage, back from a chill on it.
+  showProgramme(setId: string): void;
   // Once per step of the sim, which only shows its events during that step.
   observeStep(state: SimState): StepGuide;
   // `best`: this device's record for the night before the game, null for the first game.

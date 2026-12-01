@@ -4,7 +4,7 @@ import { clamp } from '../shared/scalar';
 import { EMOTES, REPLAY_BEATS, type PlayerAction, type PlayerCommand } from '../sim/commands';
 import type { PlayerSlot } from '../sim/initial-state';
 import { PLAYER_IDS } from '../sim/state';
-import type { NetMessage, Seat } from './types';
+import { type NetMessage, ROOM_SCREENS, type Seat } from './types';
 
 const COMMAND = 1;
 const FRAME = 2;
@@ -317,12 +317,14 @@ function readText(message: unknown): NetMessage {
         ...(message.setId === undefined ? {} : { setId: text(message.setId) }),
         ...(message.endless === undefined ? {} : { endless: flag(message.endless) }),
         ...(message.festival === undefined ? {} : { festival: flag(message.festival) }),
+        ...(message.screen === undefined ? {} : { screen: oneOf(message.screen, ROOM_SCREENS) }),
       };
     case 'seat':
       return {
         type: 'seat',
         ...(message.name === undefined ? {} : { name: text(message.name) }),
         ...(message.classId === undefined ? {} : { classId: text(message.classId) }),
+        ...(message.ready === undefined ? {} : { ready: flag(message.ready) }),
       };
     case 'start':
       return {
@@ -352,6 +354,7 @@ function readSeat(value: unknown): Seat {
     peer: seat.peer === null ? null : text(seat.peer),
     name: text(seat.name),
     classId: text(seat.classId),
+    ...(seat.ready === undefined ? {} : { ready: flag(seat.ready) }),
   };
 }
 

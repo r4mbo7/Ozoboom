@@ -43,6 +43,8 @@ export interface DevMoment {
   readonly entry: boolean;
   // `&noEnemies`: no bad vibe nor boss comes, and a drop plays on.
   readonly noEnemies: boolean;
+  // `&noChoice`: no relic nor level card choice opens, so a drop's end runs into the next buildup.
+  readonly noChoice: boolean;
   // `&stageVolume`: the stage's volume in percent, which it starts at and no repair lifts it above;
   // null leaves it full.
   readonly stageVolume: number | null;
@@ -189,6 +191,7 @@ function momentOptions(params: URLSearchParams, content: GameContent): Omit<DevO
       choiceAt: readMomentBeat(params, 'choiceAt', set, tier, segment),
       entry: readEntry(params, tier, segment),
       noEnemies: params.has('noEnemies'),
+      noChoice: params.has('noChoice'),
       stageVolume: readStageVolume(params),
     },
   };
@@ -265,6 +268,9 @@ function readMomentBeat(
   }
   if (name === 'bossFallsAt' && params.has('noEnemies')) {
     throw new DevUrlError(`&bossFallsAt has no boss to fell with &noEnemies: drop one of them`);
+  }
+  if (name === 'choiceAt' && params.has('noChoice')) {
+    throw new DevUrlError(`&choiceAt opens the cards that &noChoice holds back: drop one of them`);
   }
   const bars = momentBars(set, tier, segment);
   if (bar > bars) {
@@ -374,6 +380,9 @@ export function momentScene(state: SimState, moment: DevMoment, content: GameCon
   landOn(state, moment.tier, moment.segment);
   if (moment.stageVolume !== null) {
     state.core.hp = state.core.ceiling = (state.core.maxHp * moment.stageVolume) / 100;
+  }
+  if (moment.noChoice) {
+    state.noChoice = true;
   }
   if (moment.noEnemies) {
     state.noEnemies = true;

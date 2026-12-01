@@ -111,3 +111,11 @@ function fill(source: string, text: string, params: Params | undefined): string 
 export function defaultName(playerId: number): string {
   return t('Player {number}', { number: playerId + 1 });
 }
+
+// « Inès », « Inès and Sam », « Inès, Sam and Tom ».
+export function listOf(names: readonly string[]): string {
+  const last = names.at(-1);
+  return names.length < 2 || last === undefined
+    ? names.join('')
+    : t('{names} and {last}', { names: names.slice(0, -1).join(', '), last });
+}

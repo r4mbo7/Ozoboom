@@ -13,6 +13,7 @@ import { type MenuGrace, createMenuGrace } from './menu-grace';
 import { createMenuInput } from './navigation';
 import { type NoticeScreen, createNotice } from './notice';
 import { type ProgrammeScreen, createProgramme } from './programme/programme';
+import { MAP_TAB } from './programme/stages';
 import { PROGRAMME_TABS } from './programme/tabs';
 import type { Prompts } from './prompts';
 import { classActions, lobbyActions, stageActions, titleActions } from './screen-actions';
@@ -157,8 +158,8 @@ function screenMenus(
     stage(edges) {
       screens.stagePicker.update(edges);
     },
-    lobby(edges) {
-      screens.lobby.update(edges);
+    lobby(edges, frame) {
+      screens.lobby.update(edges, frame);
     },
     notice(edges) {
       if (grace.over()) {
@@ -243,6 +244,9 @@ export function createUi(
         quiet() {
           callbacks.onListenStage?.(null);
         },
+        chillStage(setId) {
+          callbacks.onChillStage?.(setId);
+        },
         paintClass(canvas, classId) {
           callbacks.onPaintClass?.(canvas, classId);
         },
@@ -313,7 +317,13 @@ export function createUi(
       },
       feedback,
     );
-    const lobby = createLobby(prompts, lobbyActions(callbacks, shown), classes, portrait);
+    const lobby = createLobby(
+      prompts,
+      lobbyActions(callbacks, shown),
+      classes,
+      portrait,
+      classTeasers,
+    );
     const stagePicker = createStagePicker(prompts, stageActions(callbacks, shown));
     const notice = createNotice(
       prompts,
@@ -410,13 +420,19 @@ export function createUi(
       grace.start();
       menuInput.open();
     },
-    showGame(tutorial) {
+    showGame(kind) {
       unmoved = null;
-      tutorialGame = tutorial;
+      tutorialGame = kind === 'tutorial';
+      setFlag(root, 'chill', kind === 'chill');
       hud.reset();
-      hud.tutorial.reset(tutorial);
+      hud.tutorial.reset(tutorialGame);
       sun.fix('nuit');
       show('game');
+    },
+    showProgramme(setId) {
+      sun.fix('nuit');
+      showMenu('programme');
+      programme.open({ tab: MAP_TAB.id, entry: setId });
     },
     setLeaderboard(board) {
       title.setLeaderboard(board);

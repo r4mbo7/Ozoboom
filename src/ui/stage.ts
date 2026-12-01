@@ -2,7 +2,7 @@ import type { InputDevice, MenuIntents } from '../input/intents';
 import { t } from '../shared/i18n';
 import { type GoMark, el, fillHint, findAll, goMark, setText } from './dom';
 import { PLAY } from './icons';
-import { createNightTabs, nightLength, nightNote, nightOf } from './night';
+import { createNightTabs, launchLabel, nightLength, nightNote, nightOf } from './night';
 import { formatTempo } from './format';
 import { createButtonRow } from './button-row';
 import { stepClass } from './lobby-model';
@@ -80,8 +80,9 @@ export function createStageCards(label: string, onChoose: (setId: string) => voi
 
   function same(next: readonly StageCard[]): boolean {
     return (
-      next.length === stages.length &&
-      next.every((stage, index) => JSON.stringify(stage) === JSON.stringify(stages[index]))
+      next === stages ||
+      (next.length === stages.length &&
+        next.every((stage, index) => JSON.stringify(stage) === JSON.stringify(stages[index])))
     );
   }
 
@@ -165,6 +166,10 @@ export function createStagePicker(
     }
   });
   const note = el('p', 'ui-stagepicker__note');
+  // A guest's title, as the character screen's: the host picks, the guest watches.
+  const watching = el('header', 'ui-lobby__header');
+  watching.append(el('h2', 'ui-lobby__title', t('The host picks the stage')));
+  watching.hidden = true;
   const toClasses = el('button', 'ui-button ui-button--primary');
   toClasses.type = 'button';
   toClasses.tabIndex = -1;
@@ -182,10 +187,14 @@ export function createStagePicker(
   footer.append(toClasses, back);
   const hint = el('p', 'ui-hint');
   const body = el('div', 'ui-lobby__body');
-  body.append(nights.element, note, cards.element, footer, hint);
+  body.append(watching, nights.element, note, cards.element, footer, hint);
   element.append(body);
 
   let device: InputDevice | null = null;
+
+  function guest(): boolean {
+    return model.room === 'guest';
+  }
 
   // What a validation does on the button in focus: the cards lead to the characters.
   function confirmLabel(focused: HTMLButtonElement | null): string {
@@ -200,14 +209,18 @@ export function createStagePicker(
       return;
     }
     const shown = prompts.for(device);
-    nights.setKeys(shown.tabs, shown.style);
+    nights.setKeys(guest() ? [] : shown.tabs, shown.style);
     fillHint(
       hint,
       [
-        ...(shown.tabs.length === 0 ? [] : [{ keys: shown.tabs, label: t('mode') }]),
-        { keys: shown.navigateRow, label: t('stage') },
-        { keys: [shown.confirm], label: confirmLabel(buttons.focused) },
-        { keys: [shown.back], label: t('back') },
+        ...(shown.tabs.length === 0 || guest() ? [] : [{ keys: shown.tabs, label: t('mode') }]),
+        ...(guest()
+          ? []
+          : [
+              { keys: shown.navigateRow, label: t('stage') },
+              { keys: [shown.confirm], label: confirmLabel(buttons.focused) },
+            ]),
+        { keys: [shown.back], label: model.room === 'guest' ? t('leave') : t('back') },
       ],
       shown.style,
     );
@@ -224,11 +237,29 @@ export function createStagePicker(
       const night = nightOf(next);
       nights.set(night, nightLength(night, next.stages, next.stageId));
       // The go marks take their label when the cards are made: it comes first.
-      const pick = (next.players ?? 1) > 1 ? t('Pick the characters') : t('Pick your character');
+      // In a room the characters are picked already: the host starts from here.
+      const pick =
+        next.room !== undefined
+          ? launchLabel(night)
+          : (next.players ?? 1) > 1
+            ? t('Pick the characters')
+            : t('Pick your character');
       setText(toClasses, pick);
       cards.setGo(pick);
       cards.set(next.stages, next.stageId, night === 'festival');
       setText(note, nightNote(night));
+      cards.setReadonly(guest());
+      nights.setReadonly(guest());
+      watching.hidden = !guest();
+      toClasses.hidden = guest();
+      setText(
+        back,
+        next.room === undefined
+          ? t('Back to the title')
+          : next.room === 'host'
+            ? t('Back to the characters')
+            : t('Leave the room'),
+      );
       paintHint();
     },
     setDevice(next) {
@@ -238,6 +269,13 @@ export function createStagePicker(
       }
     },
     update(edges) {
+      // A guest only reaches the button that leaves the room.
+      if (guest()) {
+        if (!buttons.handle(edges) && edges.back) {
+          actions.leave();
+        }
+        return;
+      }
       if (nights.handle(edges)) {
         return;
       }

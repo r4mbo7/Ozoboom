@@ -27,6 +27,7 @@ export function progression(ctx: StepContext): void {
 export function presentNextOffer(ctx: StepContext, player: PlayerState): void {
   const { state, content, set } = ctx;
   if (
+    state.noChoice === true ||
     !inRun(player) ||
     (isLastBossDown(state, set) && finishWins(ctx)) ||
     state.pendingUpgrades.some((offer) => offer.playerId === player.id)

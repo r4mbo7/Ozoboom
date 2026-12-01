@@ -21,7 +21,7 @@ const STAGE_DOME =
 // Tracks and obstacles fill against the stages shown, and so does the reverb: a dry stage has none.
 export function stageEntries(
   sets: readonly SetDefinition[],
-  art: Pick<ProgrammeArt, 'playStage'>,
+  art: Pick<ProgrammeArt, 'playStage' | 'chillStage'>,
 ): ProgrammeEntry[] {
   const rows = figureRows<SetDefinition>(sets, [
     { label: t('Tracks'), of: (set) => set.trackIds.length },
@@ -46,6 +46,9 @@ export function stageEntries(
     figures: rows(set),
     listen: () => {
       art.playStage(set.id);
+    },
+    chill: () => {
+      art.chillStage(set.id);
     },
   }));
 }

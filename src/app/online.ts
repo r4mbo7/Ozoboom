@@ -7,11 +7,11 @@ import {
 } from '../net/lockstep';
 import { createPeerTransport, type PeerTransport } from '../net/peerjs';
 import { createRoom, sendToGuests, startMessage, type Room, type StartMessage } from '../net/room';
-import type { PeerId, Role, Seat } from '../net/types';
+import type { PeerId, Role, RoomScreen, Seat } from '../net/types';
 import { t } from '../shared/i18n';
 import type { PlayerId } from '../sim/state';
 import type { LobbyModel, Notice, Ui } from '../ui';
-import { type LobbyDefaults, canLaunch, lobbyModel } from './online-lobby';
+import { type LobbyDefaults, everyoneReady, hostScreen, lobbyModel } from './online-lobby';
 import { connectionText, hostSilentText, refusalText } from './online-text';
 import { createLeaveGuard } from './leave-guard';
 import { createHostWatch, createRoundTripProbe } from './online-watch';
@@ -60,6 +60,11 @@ export interface Online {
   setStage(setId: string): void;
   // Host only.
   setNight(endless: boolean, festival: boolean): void;
+  // Host only: the room goes back to the characters, or on to the stages.
+  setScreen(screen: RoomScreen): void;
+  // The own seat locks in its character, or unlocks it: the room moves to the stages once all are.
+  setSeatReady(ready: boolean): void;
+  // Host only, on the stages: starts the set, every seat ready.
   launch(): void;
   matchEnded(): void;
   // Host only, from the end screen.
@@ -316,10 +321,25 @@ export function createOnline(env: OnlineEnv): Online {
     }
   }
 
+  // Every seat locked in, the host takes the room on to the stages; one unlocked there, back.
+  function followReadiness(): void {
+    const screen = hostScreen(role, room);
+    if (screen !== null) {
+      room?.setScreen(screen);
+    }
+  }
+
+  function launch(): void {
+    if (room !== null && room.screen === 'stage' && everyoneReady(role, room.seats)) {
+      room.start(room.setId ?? env.stageId(), randomSeed(), env.trackId());
+    }
+  }
+
   // During a game, only the host taking the team back to the lobby changes the room.
   function roomChanged(): void {
     if (phase === 'lobby') {
       showLobby();
+      followReadiness();
       return;
     }
     phase = 'lobby';
@@ -405,12 +425,13 @@ export function createOnline(env: OnlineEnv): Online {
       room?.setEndless(endless);
       room?.setFestival(festival);
     },
-    launch() {
-      if (room === null || !canLaunch(role, room.seats)) {
-        return;
-      }
-      room.start(room.setId ?? env.stageId(), randomSeed(), env.trackId());
+    setScreen(screen) {
+      room?.setScreen(screen);
     },
+    setSeatReady(ready) {
+      room?.setSeat({ ready });
+    },
+    launch,
     matchEnded() {
       if (phase !== 'playing') {
         return;

@@ -31,6 +31,7 @@ import type { CommandSource } from '../net/types';
 import { GUEST_BUFFER_TICKS } from '../net/lockstep';
 import type { CameraFocus, Renderer } from '../render/types';
 import type { PlayerSlot } from '../sim/initial-state';
+import { chill } from '../sim/chill';
 import type { PlayerId, SimState } from '../sim/state';
 import {
   type ClassPickerModel,
@@ -89,8 +90,9 @@ import { createTeamPause, pauseItems, pausingPlayer } from './team-pause';
 import { createToast } from './toast';
 import { drawTrack, posterOf, stageTracks, trackOf } from './track';
 import { countVisit } from './visits';
+import { CHILL_SLOTS, kindStart } from './game-kind';
 import { stageCards } from '../ui/lobby-model';
-import type { EntryPoster, UiCallbacks, UpgradeCue } from '../ui/types';
+import type { EntryPoster, GameKind, UiCallbacks, UpgradeCue } from '../ui/types';
 import { showsStageChoice } from '../ui/teaser';
 import { createPrompts } from '../ui/prompts';
 import { statsSheetOf } from '../ui/stats-model';
@@ -205,6 +207,8 @@ export async function startGame(
   const stageListen = createStageListen(content, audio, applySound);
 
   let stageId = prefs.stageId;
+  // What the match plays; a chill's end and leaving come back to its stage on the Programme.
+  let kind: GameKind = 'run';
   let frozenAlpha = 0;
   const resumeBeat = createResumeBeat(audio, renderer);
   // What the arena shows of the guide of the last step.
@@ -465,6 +469,7 @@ export async function startGame(
           stageListen.play(setId);
         }
       },
+      onChillStage: chillOn,
       onPaintClass: portraits.paint,
       onPlaySpecial(classId: string) {
         listen(audio, () => {
@@ -521,18 +526,18 @@ export async function startGame(
     }
   }
 
-  // The tutorial is one set, never endless nor a festival.
   function newMatch(
     slots: readonly PlayerSlot[],
     locals: ReadonlyMap<PlayerId, DeviceId | null>,
     focus: CameraFocus,
-    tutorial = false,
+    played: GameKind = 'run',
+    setId = stageId,
   ): Match {
+    kind = played;
+    const { records, ...modes } = kindStart(played, setId, prefs);
     const start: MatchStart = {
       seed: dev.seed ?? crypto.getRandomValues(new Uint32Array(1))[0] ?? 0,
-      setId: tutorial ? TUTORIAL.id : stageId,
-      endless: !tutorial && prefs.endless,
-      festival: !tutorial && prefs.festival,
+      ...modes,
       players: slots,
     };
     return createMatch({
@@ -540,17 +545,19 @@ export async function startGame(
       content,
       slots,
       locals,
-      source: recorded(createLocalSource(), start),
+      source: recorded(createLocalSource(), start, records),
       focus,
       assist: () => prefs,
       replayBeats: () => audio.replayBeats(),
     });
   }
 
-  function recorded(source: CommandSource, start: MatchStart): CommandSource {
+  function recorded(source: CommandSource, start: MatchStart, records = true): CommandSource {
     const game = { version: APP_VERSION, query: window.location.search, ...start };
     rankedNight =
-      board !== null && ranksRun(game, onlineMatch !== null) ? nightOf(new Date()) : null;
+      records && board !== null && ranksRun(game, onlineMatch !== null)
+        ? nightOf(new Date())
+        : null;
     if (!dev.record && rankedNight === null) {
       recorder = null;
       return source;
@@ -604,7 +611,7 @@ export async function startGame(
       [{ id: 0, classId: prefs.classId }],
       new Map([[0, null]]),
       SOLO_FOCUS,
-      tutorial,
+      tutorial ? 'tutorial' : 'run',
     );
   }
 
@@ -709,13 +716,17 @@ export async function startGame(
     played = true;
     const { state } = match.session;
     devScene(state, dev);
+    if (kind === 'chill') {
+      chill(state);
+    }
     momentStep = momentSteps(state, dev);
     screen = 'game';
-    gameMode = mode ?? 'online';
+    // A chill starts with no stats mode, but is played alone.
+    gameMode = mode ?? (kind === 'chill' ? 'solo' : 'online');
     // An online guest may still be fading out when the host plays again.
     fade.lift();
     const tutorial = state.setId === TUTORIAL.id;
-    ui.showGame(tutorial);
+    ui.showGame(tutorial ? 'tutorial' : kind);
     applySound();
     const opensOnEntry =
       replay === undefined && (dev.mode === null || dev.moment?.entry === true) && !tutorial;
@@ -751,6 +762,13 @@ export async function startGame(
     lobbySeats = null;
     setMatch(soloMatch());
     beginGame(nextTrackId(), 'solo');
+  }
+
+  // The stage from the Programme's Map, with no bad vibe: no stats, no score.
+  function chillOn(setId: string): void {
+    lobbySeats = null;
+    setMatch(newMatch(CHILL_SLOTS, new Map([[0, null]]), SOLO_FOCUS, 'chill', setId));
+    beginGame(nextTrackId(setId), null);
   }
 
   function learn(): void {
@@ -819,7 +837,8 @@ export async function startGame(
     }
   }
 
-  function toTitle(): void {
+  // `programmeOn`: the Programme's Map on that stage, back from a chill on it.
+  function toTitle(programmeOn: string | null = null): void {
     landings.cancel();
     onlineLobby = false;
     online.leave();
@@ -829,7 +848,11 @@ export async function startGame(
     seats.clear();
     screen = 'title';
     applySound();
-    showTitle();
+    if (programmeOn === null) {
+      showTitle();
+    } else {
+      ui.showProgramme(programmeOn);
+    }
   }
 
   function leaveMatch(): void {
@@ -842,8 +865,9 @@ export async function startGame(
   }
 
   function quit(): void {
+    const chilled = kind === 'chill' ? match.session.state.setId : null;
     leaveMatch();
-    toTitle();
+    toTitle(chilled);
   }
 
   // On one screen the same players come back to their seats; online, the host takes the team back.
@@ -1039,6 +1063,10 @@ export async function startGame(
   }
 
   function openEnd(): void {
+    if (kind === 'chill') {
+      quit();
+      return;
+    }
     const { state } = match.session;
     const recording = saveRecording(state, rankedNight !== null);
     screen = 'end';

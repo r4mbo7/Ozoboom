@@ -337,7 +337,7 @@ export const UPGRADES: readonly UpgradeDefinition[] = [
   {
     id: 'machine-a-fumee',
     name: 'Smoke Machine',
-    description: 'You get sturdier and glide faster.',
+    description: 'You get sturdier and quicker.',
     family: 'relic',
     modifiers: [
       { stat: 'maxHpAdd', add: 40 },

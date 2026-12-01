@@ -75,15 +75,14 @@ export function createBus(
   return { input, output, whole, lead, echo, echoFeedback, echoReturn, feedback, ret };
 }
 
-// Fades out from `at`, never before now.
+// Fades out from `at`, never before now, in place of a later cut on the line a drop ends on.
 export function retireBus(old: Bus | null, fadeSeconds: number, at = 0) {
   if (old === null) {
     return;
   }
   const now = old.output.context.currentTime;
   const from = Math.max(now, at);
-  old.output.gain.setTargetAtTime(0, from, fadeSeconds / 4);
-  old.whole.gain.setTargetAtTime(0, from, fadeSeconds / 4);
+  fadeBus(old, from, fadeSeconds, from);
   setTimeout(
     () => {
       old.output.disconnect();
@@ -92,6 +91,20 @@ export function retireBus(old: Bus | null, fadeSeconds: number, at = 0) {
     },
     (from - now + fadeSeconds + LOOKAHEAD_SECONDS + BUS_TAIL_SECONDS) * 1000,
   );
+}
+
+// Cuts a bus that plays on at `at`, never before now, in place of the cut it had: the line a drop ends
+// on moves with the clock.
+export function cutBusAt(bus: Bus, at: number, fadeSeconds: number) {
+  const now = bus.output.context.currentTime;
+  fadeBus(bus, Math.max(now, at), fadeSeconds, now);
+}
+
+function fadeBus(bus: Bus, from: number, fadeSeconds: number, replacingFrom: number) {
+  for (const { gain } of [bus.output, bus.whole]) {
+    gain.cancelScheduledValues(replacingFrom);
+    gain.setTargetAtTime(0, from, fadeSeconds / 4);
+  }
 }
 
 export function setEcho(target: Bus, at: number, open: boolean) {

@@ -1,49 +1,54 @@
+import type { TeaserDefinition } from '../data/types';
 import type { InputDevice, MenuIntents } from '../input/intents';
 import { t } from '../shared/i18n';
-import { PLAYER_IDS, type PlayerId } from '../sim/state';
-import { type ClassInfo, ROW_CARDS, landscapeNotice } from './class-picker';
+import type { PlayerId } from '../sim/state';
+import { type ClassInfo, landscapeNotice } from './class-picker';
+import { type ClassPickerScreen, createClassPicker } from './class-screen';
 import { openDiscord } from './discord';
 import { el, fillHint, onPointerClick, setText } from './dom';
 import { type LobbyControls, createLobbyControls } from './lobby-controls';
-import { type Row, lobbyHint, lobbyView, ownSeat, roomCodeFromHash, seatAt } from './lobby-model';
+import {
+  type LobbyView,
+  type Row,
+  lobbyHint,
+  lobbyView,
+  roomClassModel,
+  roomCodeFromHash,
+  roomStageModel,
+} from './lobby-model';
 import {
   type EntryPanel,
   type LobbyFooter,
-  type LobbyHeader,
-  type SeatCard,
-  type SharePanel,
-  type StagePanel,
   createEntryPanel,
   createLobbyError,
   createLobbyFooter,
   createLobbyHeader,
-  createSeatCard,
-  createSharePanel,
-  createStagePanel,
-  paintSeatCard,
 } from './lobby-panels';
-import {
-  type NightTabs,
-  createNightTabs,
-  launchDetail,
-  launchLabel,
-  nightLength,
-  nightOf,
-} from './night';
 import { onMouseMove } from './pointer';
 import type { Prompts } from './prompts';
-import { showsStageChoice } from './teaser';
-import type { CreatePortrait, LobbyModel, LobbySeat, Night } from './types';
+import { type StagePickerScreen, createStagePicker } from './stage';
+import type { CreatePortrait, LobbyModel, Night, RoomScreen, UiFrame } from './types';
+
+const idle = (): void => undefined;
 
 export interface LobbyActions {
   seatClass(playerId: PlayerId, classId: string): void;
   seatName(name: string): void;
+  seatReady(ready: boolean): void;
   chooseStage(setId: string): void;
   chooseNight(night: Night): void;
+  // Host only: back to the characters, which takes every « Ready » back.
+  roomScreen(screen: RoomScreen): void;
+  // Host only, on the stages: every seat is ready, the set starts.
+  launch(): void;
   createRoom(): void;
   joinRoom(code: string): void;
-  launch(): void;
   leave(): void;
+}
+
+interface RoomScreens {
+  readonly stagePicker: StagePickerScreen;
+  readonly classPicker: ClassPickerScreen;
 }
 
 export interface LobbyScreen {
@@ -52,203 +57,36 @@ export interface LobbyScreen {
   setDevice(device: InputDevice): void;
   // A fresh opening: cursors back on top, and what is held waits for its release.
   open(): void;
-  update(edges: MenuIntents): void;
+  update(edges: MenuIntents, frame: UiFrame): void;
 }
 
-interface LobbyParts {
-  readonly header: LobbyHeader;
-  readonly error: HTMLElement;
-  readonly entry: EntryPanel;
-  readonly share: SharePanel;
-  readonly seatList: HTMLElement;
-  readonly cards: readonly SeatCard[];
-  readonly stage: StagePanel;
-  readonly nights: NightTabs;
-  readonly footer: LobbyFooter;
-  readonly hint: HTMLElement;
-}
-
-function lobbyBody(parts: LobbyParts): HTMLElement {
-  const body = el('div', 'ui-lobby__body');
-  body.append(
-    parts.header.element,
-    landscapeNotice(),
-    parts.error,
-    parts.entry.element,
-    parts.share.element,
-    parts.nights.element,
-    parts.seatList,
-    parts.stage.element,
-    parts.footer.element,
-    parts.hint,
-  );
-  return body;
-}
-
-function hostsRoom(model: LobbyModel): boolean {
-  return lobbyView(model) === 'room' && ownSeat(model)?.host === true;
-}
-
-function waitsForHost(model: LobbyModel): boolean {
-  return lobbyView(model) === 'room' && !hostsRoom(model);
-}
-
-function paintRoom(parts: LobbyParts, model: LobbyModel): void {
-  const view = lobbyView(model);
-  const hosting = hostsRoom(model);
-  setText(
-    parts.header.lead,
-    view === 'entry'
-      ? t('Create a room to invite your friends, or join theirs with its code.')
-      : hosting
-        ? t('Send the code or the link to your friends, then start the set.')
-        : t('You joined room {code}.', { code: model.code ?? '' }),
-  );
-  setText(parts.error, model.error ?? '');
-  parts.error.hidden = model.error === null;
-  parts.entry.element.hidden = view !== 'entry';
-  parts.share.element.hidden = !hosting;
-  parts.seatList.hidden = view === 'entry';
-  parts.share.show(model.code ?? '', model.link ?? '');
-}
-
-function paintStage(stage: StagePanel, model: LobbyModel): void {
-  const stages = model.stages ?? [];
-  const guest = waitsForHost(model);
-  const night = nightOf(model);
-  stage.cards.set(stages, model.stageId ?? '', night === 'festival');
-  stage.cards.setReadonly(guest);
-  stage.element.hidden = lobbyView(model) === 'entry' || !showsStageChoice(stages.length);
-  setText(
-    stage.label,
-    guest ? t('The host picks the stage') : night === 'festival' ? t('Starting stage') : t('Stage'),
-  );
-}
-
-function paintLaunch(nights: NightTabs, footer: LobbyFooter, model: LobbyModel): void {
-  const view = lobbyView(model);
-  const stages = model.stages ?? [];
-  const guest = waitsForHost(model);
-  const night = nightOf(model);
-  nights.set(night, nightLength(night, stages, model.stageId ?? ''));
-  nights.element.hidden = view === 'entry';
-  nights.setReadonly(guest);
-  setText(footer.launchText, launchLabel(night));
-  setText(footer.launchMore, launchDetail(night, stages, model.stageId ?? ''));
-  footer.launch.hidden = guest || view === 'entry';
-  footer.launch.setAttribute('aria-disabled', String(!model.canLaunch));
-  footer.waiting.hidden = !guest;
-  setText(footer.leave, view === 'room' ? t('Leave the room') : t('Back to the title'));
-}
-
-function paintHint(
-  parts: LobbyParts,
-  model: LobbyModel,
-  prompts: Prompts,
-  device: InputDevice | null,
-): void {
-  if (device === null) {
-    return;
-  }
-  const shown = prompts.for(device);
-  parts.nights.setKeys(model.role === 'host' ? shown.tabs : [], shown.style);
-  const hint = lobbyHint(model, shown);
-  fillHint(parts.hint, hint.parts, hint.style);
-}
-
-function rowElement(parts: LobbyParts, row: Row, seat: LobbySeat | null): HTMLElement | null {
-  const card = seat === null ? undefined : parts.cards[seat.playerId];
-  switch (row) {
-    case 'create':
-      return parts.entry.create;
-    case 'discord':
-      return parts.entry.discord;
-    case 'code':
-      return parts.entry.codeField;
-    case 'join':
-      return parts.entry.join;
-    case 'copy':
-      return parts.share.copy;
-    case 'name':
-      return card?.field ?? null;
-    case 'class':
-      return card?.stepper.element ?? null;
-    case 'stage':
-      return parts.stage.cards.element;
-    case 'launch':
-      return parts.footer.launch;
-    case 'leave':
-      return parts.footer.leave;
-  }
-}
-
-function hoverRows(parts: LobbyParts): [HTMLElement, Row][] {
-  return [
-    [parts.entry.create, 'create'],
-    [parts.entry.discord, 'discord'],
-    [parts.entry.codeField, 'code'],
-    [parts.entry.join, 'join'],
-    [parts.share.copy, 'copy'],
-    [parts.footer.launch, 'launch'],
-    [parts.footer.leave, 'leave'],
-  ];
-}
-
-function markCurrent(node: HTMLElement, current: boolean): void {
-  if (current) {
-    node.setAttribute('aria-current', 'true');
-  } else {
-    node.removeAttribute('aria-current');
-  }
-}
-
-function paintCursors(parts: LobbyParts, controls: LobbyControls): void {
-  const mark = controls.lit();
-  const lit = mark === null ? null : rowElement(parts, mark.row, mark.seat);
-  for (const node of [...hoverRows(parts).map(([target]) => target), parts.stage.cards.element]) {
-    markCurrent(node, node === lit);
-  }
-  for (const card of parts.cards) {
-    for (const node of [card.field, card.stepper.element]) {
-      markCurrent(node, node === lit);
-    }
-  }
-}
-
-function isTyping(inputs: readonly HTMLInputElement[]): boolean {
-  return inputs.some((input) => input === document.activeElement);
-}
-
-function blurFocused(inputs: readonly HTMLInputElement[]): void {
-  for (const input of inputs) {
-    if (input === document.activeElement) {
-      input.blur();
-    }
-  }
-}
-
+// Online: the entry, where a player creates or joins a room; once in it, the local character
+// screen for everyone, then, once all are ready, the local stage screen for the host to start on.
 export function createLobby(
   prompts: Prompts,
   actions: LobbyActions,
   classes: readonly ClassInfo[],
   portrait: CreatePortrait,
+  teasers?: readonly TeaserDefinition[],
 ): LobbyScreen {
   let model: LobbyModel = {
     role: 'host',
     code: null,
     link: null,
     seats: [],
-    canLaunch: false,
+    screen: 'class',
     error: null,
   };
   let device: InputDevice | null = null;
+  let view: LobbyView = 'entry';
 
-  const element = el('section', 'ui-screen ui-lobby');
-  element.setAttribute('aria-label', t('Lobby'));
-  element.toggleAttribute('data-many', classes.length > ROW_CARDS);
+  const element = el('div', 'ui-screen ui-lobbyroom');
+  const entryScreen = el('section', 'ui-screen ui-lobby');
+  entryScreen.setAttribute('aria-label', t('Lobby'));
   const header = createLobbyHeader();
+  setText(header.lead, t('Create a room to invite your friends, or join theirs with its code.'));
   const error = createLobbyError();
-  const entry = createEntryPanel(
+  const entry: EntryPanel = createEntryPanel(
     () => {
       actions.createRoom();
     },
@@ -257,58 +95,92 @@ export function createLobby(
     },
     roomCodeFromHash(window.location.hash),
   );
-  const share = createSharePanel();
-  const seatList = el('ol', 'ui-lobby__seats');
-  const cards = PLAYER_IDS.map((playerId) =>
-    createSeatCard(playerId, classes, portrait, {
-      stepClass: (side) => {
-        controls.stepChoice(seatAt(model, playerId), 'class', side);
-      },
-      rename: (name) => {
-        actions.seatName(name);
-      },
-    }),
-  );
-  seatList.append(...cards.map((card) => card.element));
-  const stage = createStagePanel((setId) => {
-    actions.chooseStage(setId);
-  });
-  const nights = createNightTabs((night) => {
-    if (model.role === 'host') {
-      actions.chooseNight(night);
-    }
-  });
-  const footer = createLobbyFooter();
+  const footer: LobbyFooter = createLobbyFooter();
   const hint = el('p', 'ui-hint');
-  const parts: LobbyParts = {
-    header,
-    error,
-    entry,
-    share,
-    seatList,
-    cards,
-    stage,
-    nights,
-    footer,
-    hint,
-  };
-  element.append(lobbyBody(parts));
-  const inputs = [entry.codeInput, ...cards.map((card) => card.input)];
-  const controls = createLobbyControls({
-    current: () => model,
-    actions,
-    classes,
-    nights,
-    activate,
-  });
+  const body = el('div', 'ui-lobby__body');
+  body.append(header.element, landscapeNotice(), error, entry.element, footer.element, hint);
+  entryScreen.append(body);
 
-  function launchNow(): void {
-    if (model.canLaunch) {
-      actions.launch();
+  // Made on the first room, so the page holds no second stage or character screen until then.
+  let room: RoomScreens | null = null;
+
+  function roomScreens(): RoomScreens {
+    if (room !== null) {
+      return room;
     }
+    const stagePicker = createStagePicker(prompts, {
+      choose(setId) {
+        actions.chooseStage(setId);
+      },
+      chooseNight(night) {
+        actions.chooseNight(night);
+      },
+      confirm() {
+        actions.launch();
+      },
+      leave() {
+        if (model.role === 'host') {
+          actions.roomScreen('class');
+        } else {
+          actions.leave();
+        }
+      },
+    });
+    const classPicker = createClassPicker(
+      prompts,
+      classes,
+      portrait,
+      {
+        // Online, this device plays its one seat: nobody joins here, the stage screen holds the night,
+        // the room starts the set, and the tutorial is played alone.
+        choose: idle,
+        joinSeat: idle,
+        leaveSeat: idle,
+        handOverSeat: idle,
+        toggleEndless: idle,
+        confirm: idle,
+        learn: idle,
+        seatClass(playerId, classId) {
+          actions.seatClass(playerId, classId);
+        },
+        leave() {
+          actions.leave();
+        },
+        room: {
+          ready(ready) {
+            actions.seatReady(ready);
+          },
+          rename(name) {
+            actions.seatName(name);
+          },
+        },
+      },
+      () => performance.now(),
+      teasers,
+    );
+    room = { stagePicker, classPicker };
+    element.append(stagePicker.element, classPicker.element);
+    if (device !== null) {
+      stagePicker.setDevice(device);
+      classPicker.setDevice(device);
+    }
+    return room;
   }
 
-  function activate(row: Row, seat: LobbySeat | null): void {
+  element.append(entryScreen);
+
+  const controls: LobbyControls = createLobbyControls(activate, () => {
+    actions.leave();
+  });
+  const rows: readonly [HTMLElement, Row][] = [
+    [entry.create, 'create'],
+    [entry.discord, 'discord'],
+    [entry.codeField, 'code'],
+    [entry.join, 'join'],
+    [footer.leave, 'leave'],
+  ];
+
+  function activate(row: Row): void {
     switch (row) {
       case 'create':
         actions.createRoom();
@@ -322,53 +194,71 @@ export function createLobby(
       case 'join':
         entry.submit();
         break;
-      case 'copy':
-        share.copyLink();
-        break;
-      case 'name':
-        if (seat !== null) {
-          const input = cards[seat.playerId]?.input;
-          input?.focus();
-          input?.select();
-        }
-        break;
-      case 'class':
-        controls.stepChoice(seat, row, 1);
-        break;
-      case 'stage':
-      case 'launch':
-        launchNow();
-        break;
       case 'leave':
         actions.leave();
         break;
     }
   }
 
-  function paint(): void {
-    paintRoom(parts, model);
-    for (const card of cards) {
-      paintSeatCard(card, model, classes);
+  function paintCursors(): void {
+    const lit = controls.lit();
+    for (const [node, row] of rows) {
+      if (row === lit) {
+        node.setAttribute('aria-current', 'true');
+      } else {
+        node.removeAttribute('aria-current');
+      }
     }
-    paintStage(stage, model);
-    paintLaunch(nights, footer, model);
-    controls.follow();
-    paintHint(parts, model, prompts, device);
-    paintCursors(parts, controls);
   }
 
-  onPointerClick(footer.launch, launchNow);
+  function paintHint(): void {
+    if (device !== null) {
+      const shown = lobbyHint(prompts.for(device));
+      fillHint(hint, shown.parts, shown.style);
+    }
+  }
+
+  function show(next: LobbyView): void {
+    const opening = next !== view;
+    view = next;
+    entryScreen.hidden = next !== 'entry';
+    if (next === 'entry' && room === null) {
+      return;
+    }
+    const { stagePicker, classPicker } = roomScreens();
+    stagePicker.element.hidden = next !== 'stage';
+    classPicker.element.hidden = next !== 'class';
+    if (next === 'stage') {
+      stagePicker.setModel(roomStageModel(model));
+      if (opening) {
+        stagePicker.open();
+      }
+    } else if (next === 'class') {
+      if (opening) {
+        classPicker.open();
+      }
+      classPicker.setModel(roomClassModel(model));
+    }
+  }
+
+  function paint(): void {
+    setText(error, model.error ?? '');
+    error.hidden = model.error === null;
+    show(lobbyView(model));
+  }
+
   onPointerClick(footer.leave, () => {
     actions.leave();
   });
-  for (const [node, row] of hoverRows(parts)) {
+  for (const [node, row] of rows) {
     onMouseMove(node, () => {
       if (controls.hover(row)) {
-        paintCursors(parts, controls);
+        paintCursors();
       }
     });
   }
   paint();
+  paintCursors();
 
   return {
     element,
@@ -379,23 +269,40 @@ export function createLobby(
     setDevice(next) {
       if (next !== device) {
         device = next;
-        paintHint(parts, model, prompts, device);
+        paintHint();
+        room?.stagePicker.setDevice(next);
+        room?.classPicker.setDevice(next);
       }
     },
     open() {
       controls.open();
-      blurFocused(inputs);
-      paintCursors(parts, controls);
+      if (entry.codeInput === document.activeElement) {
+        entry.codeInput.blur();
+      }
+      paintCursors();
+      if (view === 'stage') {
+        room?.stagePicker.open();
+      } else if (view === 'class') {
+        room?.classPicker.open();
+      }
     },
-    update(edges) {
-      if (isTyping(inputs)) {
+    update(edges, frame) {
+      if (view === 'stage') {
+        room?.stagePicker.update(edges);
+        return;
+      }
+      if (view === 'class') {
+        room?.classPicker.update(edges, frame);
+        return;
+      }
+      if (entry.codeInput === document.activeElement) {
         if (edges.back || edges.up || edges.down) {
-          blurFocused(inputs);
+          entry.codeInput.blur();
         }
         return;
       }
       controls.update(edges);
-      paintCursors(parts, controls);
+      paintCursors();
     },
   };
 }

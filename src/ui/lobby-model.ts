@@ -3,17 +3,23 @@ import type { MenuIntents } from '../input/intents';
 import { t } from '../shared/i18n';
 import { wrap } from '../shared/scalar';
 import { setTempo, stageMinutes } from '../sim/lineup';
-import type { PlayerId } from '../sim/state';
 import type { HintPart } from './dom';
 import type { DevicePrompts, KeyStyle } from './prompts';
-import type { LobbyModel, LobbySeat, StageCard } from './types';
+import type {
+  ClassPickerModel,
+  LobbyModel,
+  LobbySeat,
+  RoomScreen,
+  StageCard,
+  StagePickerModel,
+} from './types';
 
 const ROOM_LINK = /rejoindre=([^&\s]+)/i;
 
-// A code typed by hand or pasted from the link: spaces and case do not matter.
+// A code typed by hand or pasted from the link: only its digits count.
 export function normalizeRoomCode(raw: string): string {
   const linked = ROOM_LINK.exec(raw);
-  return (linked?.[1] ?? raw).replace(/\s+/g, '').toUpperCase();
+  return (linked?.[1] ?? raw).replace(/\D/g, '');
 }
 
 export function roomCodeFromHash(hash: string): string {
@@ -40,18 +46,15 @@ export function stepClass(
   return free[next]?.id ?? null;
 }
 
-export type LobbyView = 'entry' | 'room';
+// Online: the entry asks for a room; in a room, the host picks the stage, then everyone their character.
+export type LobbyView = 'entry' | RoomScreen;
 
 export function lobbyView(model: LobbyModel): LobbyView {
-  return model.code === null ? 'entry' : 'room';
+  return model.code === null ? 'entry' : model.screen;
 }
 
 export function ownSeat(model: LobbyModel): LobbySeat | null {
   return model.seats.find((seat) => !seat.remote) ?? null;
-}
-
-export function seatAt(model: LobbyModel, playerId: PlayerId): LobbySeat | null {
-  return model.seats.find((seat) => seat.playerId === playerId) ?? null;
 }
 
 export function seatTag(seat: LobbySeat): string {
@@ -66,21 +69,10 @@ export interface LobbyHint {
   style: KeyStyle;
 }
 
-export function lobbyHint(model: LobbyModel, prompts: DevicePrompts): LobbyHint {
-  const view = lobbyView(model);
-  const tabs =
-    model.role === 'host' && prompts.tabs.length > 0 && view !== 'entry'
-      ? [{ keys: prompts.tabs, label: t('mode') }]
-      : [];
-  const choice = {
-    keys: prompts.navigateRow,
-    label: hasStageChoice(model) ? t('class, stage') : t('class'),
-  };
+export function lobbyHint(prompts: DevicePrompts): LobbyHint {
   return {
     parts: [
       { keys: prompts.navigate, label: t('navigate') },
-      ...tabs,
-      ...(view === 'entry' ? [] : [choice]),
       { keys: [prompts.confirm], label: t('confirm') },
       { keys: [prompts.back], label: t('leave') },
     ],
@@ -88,8 +80,8 @@ export function lobbyHint(model: LobbyModel, prompts: DevicePrompts): LobbyHint 
   };
 }
 
-export type Row =
-  'create' | 'discord' | 'code' | 'join' | 'copy' | 'name' | 'class' | 'stage' | 'launch' | 'leave';
+export type Row = 'create' | 'discord' | 'code' | 'join' | 'leave';
+export const ENTRY_ROWS: readonly Row[] = ['create', 'discord', 'code', 'join', 'leave'];
 
 export function stageCards(sets: readonly SetDefinition[]): StageCard[] {
   return sets.map((set) => ({
@@ -102,47 +94,46 @@ export function stageCards(sets: readonly SetDefinition[]): StageCard[] {
   }));
 }
 
-function hasStageChoice(model: LobbyModel): boolean {
-  return (model.stages?.length ?? 0) > 1;
+// The room's stage screen: the local one, which a guest watches.
+export function roomStageModel(model: LobbyModel): StagePickerModel {
+  return {
+    stages: model.stages ?? [],
+    stageId: model.stageId ?? '',
+    endless: model.endless === true,
+    festival: model.festival === true,
+    players: model.seats.length,
+    room: model.role,
+  };
 }
 
-export function rowsOf(model: LobbyModel): readonly Row[] {
-  if (lobbyView(model) === 'entry') {
-    return ['create', 'discord', 'code', 'join', 'leave'];
-  }
-  const own = ownSeat(model);
-  const rows: Row[] = [];
-  if (own?.host === true) {
-    rows.push('copy');
-  }
-  if (own !== null) {
-    rows.push('name', 'class');
-  }
-  if (own?.host === true) {
-    if (hasStageChoice(model)) {
-      rows.push('stage');
-    }
-    rows.push('launch');
-  }
-  rows.push('leave');
-  return rows;
+// The room's character screen: the local one, its own seat played on this device.
+export function roomClassModel(model: LobbyModel): ClassPickerModel {
+  return {
+    classId: ownSeat(model)?.classId ?? '',
+    stage: roomStageModel(model),
+    endless: model.endless === true,
+    seats: model.seats.map((seat) => ({
+      playerId: seat.playerId,
+      classId: seat.classId,
+      device: seat.remote ? null : 'keyboardMouse',
+    })),
+    room: {
+      role: model.role,
+      code: model.code ?? '',
+      link: model.link ?? '',
+      seats: model.seats,
+    },
+  };
 }
 
 export interface RowStep {
   index: number;
   confirmed: boolean;
   back: boolean;
-  side: -1 | 0 | 1;
 }
 
 export function stepRow(count: number, index: number, edges: MenuIntents): RowStep {
-  const side = (edges.right ? 1 : 0) - (edges.left ? 1 : 0);
   const delta = (edges.down ? 1 : 0) - (edges.up ? 1 : 0);
   const next = count <= 0 ? 0 : wrap(index + delta, count);
-  return {
-    index: next,
-    confirmed: edges.confirm,
-    back: edges.back,
-    side: side > 0 ? 1 : side < 0 ? -1 : 0,
-  };
+  return { index: next, confirmed: edges.confirm, back: edges.back };
 }

@@ -6,6 +6,8 @@ export interface ProgrammeArt {
   // Stops what a « Listen » still plays and gives the title music back: the focus or the tab moved,
   // or the Programme closed.
   quiet(): void;
+  // Opens the stage to chill on: its music runs through, with no bad vibe (#600).
+  chillStage(setId: string): void;
   paintClass(canvas: HTMLCanvasElement, classId: string): void;
   playSpecial(classId: string): void;
   // Plays a prop's sound as the game plays it; null for a prop the game keeps silent.
@@ -46,6 +48,8 @@ export interface ProgrammeEntry {
   readonly special?: string;
   // Plays its sound as the game plays it: « Listen » on its sheet, and confirm on its tile.
   readonly listen?: () => void;
+  // A stage's « Chill on this stage », beside « Listen »; confirm takes it once the stage plays.
+  readonly chill?: () => void;
   // The demo shows the full game's entry as a silhouette: its sheet says « In the full game ».
   readonly locked?: true;
 }

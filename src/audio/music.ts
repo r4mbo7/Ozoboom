@@ -4,6 +4,7 @@ import { MAIN_TEMPO, type Tempo } from '../shared/tempo';
 import type { ReplayBeats } from '../sim/commands';
 import { playedTempo } from '../sim/lineup';
 import type { GameStatus, SetProgress, SetSegment, SimState } from '../sim/state';
+import { dropEndTick } from '../sim/systems/set-progress';
 import { createBlank, heardBlackout, silentStep, soundingStep } from './blackout';
 import {
   LATE_TOLERANCE_SECONDS,
@@ -21,7 +22,6 @@ import {
   type Follow,
 } from './clock';
 import { createFader } from './fade';
-import { createFilterOut } from './filter-out';
 import {
   heldBarOf,
   heldShift,
@@ -33,7 +33,7 @@ import {
   type ResumeLine,
   type HeldBar,
 } from './held-bar';
-import { createBus, createRoom, retireBus, setEcho, type Bus } from './music-bus';
+import { createBus, createRoom, cutBusAt, retireBus, setEcho, type Bus } from './music-bus';
 import { createLoopDeck, type LoopFiles } from './loop-deck';
 import {
   EXTINCTION_SECONDS,
@@ -250,9 +250,7 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
   level.connect(blank);
   blank.connect(dive.filter);
   const blackout = createBlank(blank, dive.filter);
-  const filterOut = createFilterOut(context);
-  dive.filter.connect(filterOut.filter);
-  filterOut.filter.connect(out);
+  dive.filter.connect(out);
   const room = createRoom(danger.input);
   // The room of what goes around the danger filters.
   const wholeRoom = createRoom(level);
@@ -270,6 +268,8 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
   // The resume line a pick read its beats off, for the hold it was read in.
   let offered: { readonly hold: HeldBar; readonly line: ResumeLine } | null = null;
   let firstPass: Bus | null = null;
+  // The bus cut on the line its drop ends on, and when.
+  let dropCut: { readonly bus: Bus; readonly at: number } | null = null;
   // What the danger filters last followed.
   const dangerFollowed = { life: Number.NaN, trackId: '' };
   // A track's files decode from its first update, unless a game set it before.
@@ -410,6 +410,22 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
     }
     sustain(groove, target, state, currentTime, clock);
     return target;
+  }
+
+  // A drop whose last boss fell ends on a bar line known ahead: its bus is cut there, with what the
+  // lookahead scheduled past it, so the buildup comes in clean. The cut follows the clock until the
+  // line; a resync or a resume opens another bus, cut on its own updates; a held bar loops on its own.
+  function cutOnDropEnd(target: Bus, state: SimState, clock: Anchor, currentTime: number) {
+    const end = state.set.segment === 'drop' ? dropEndTick(state.set, groove.tempo) : null;
+    if (end === null || holdsUnplanned()) {
+      return;
+    }
+    const at = tickToTime(clock, end) - CUT_SECONDS;
+    if (dropCut?.bus === target && (dropCut.at === at || dropCut.at <= currentTime)) {
+      return;
+    }
+    cutBusAt(target, at, CUT_SECONDS);
+    dropCut = { bus: target, at };
   }
 
   // A choice holds a bar the game has set no resume line for yet.
@@ -622,7 +638,6 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
       }
       followMode(state, currentTime);
       if (mode !== 'playing') {
-        filterOut.open(currentTime);
         return;
       }
       const followed = followClock(state.tick, now);
@@ -669,7 +684,7 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
         hold,
       });
       blackout.follow(state, followed, currentTime);
-      filterOut.follow(state, clock, groove.tempo, currentTime);
+      cutOnDropEnd(target, state, clock, currentTime);
       scheduleAhead(target, state, clock, currentTime);
     },
     menuAt(currentTime) {

@@ -1,7 +1,7 @@
 import { t } from '../../shared/i18n';
 import { el, icon, keycap, onPointerClick } from '../dom';
 import { formatHundredth } from '../format';
-import { LOCK, PLAY } from '../icons';
+import { LOCK, PLAY, SUNRISE } from '../icons';
 import type { KeyStyle } from '../prompts';
 import { PIPS, pipsOf } from './figures';
 import { createPortrait, type PortraitView } from './portrait';
@@ -9,7 +9,13 @@ import type { Figure, ProgrammeEntry } from './types';
 
 export interface Sheet {
   readonly element: HTMLElement;
-  show(entry: ProgrammeEntry, confirmKey: string | null, keyStyle: KeyStyle): void;
+  // `chillKey`: confirm takes « Chill on this stage », once the stage plays, and its key moves there.
+  show(
+    entry: ProgrammeEntry,
+    confirmKey: string | null,
+    keyStyle: KeyStyle,
+    chillKey?: boolean,
+  ): void;
   // Fits the sheet to its panel, then paints its portrait.
   paint(): void;
 }
@@ -41,20 +47,42 @@ function figureRow({ label, value, most, text }: Figure): HTMLElement {
   return row;
 }
 
-function listenButton(
-  listen: () => void,
-  confirmKey: string | null,
+function actionButton(
+  name: 'listen' | 'chill',
+  glyph: string,
+  label: string,
+  run: () => void,
+  key: string | null,
   keyStyle: KeyStyle,
 ): HTMLButtonElement {
-  const node = el('button', 'ui-programme__listen');
+  const node = el('button', `ui-programme__action ui-programme__${name}`);
   node.type = 'button';
   node.tabIndex = -1;
-  node.append(icon('ui-programme__listen-icon', PLAY), el('span', '', t('Listen')));
-  if (confirmKey !== null) {
-    node.append(keycap(confirmKey, keyStyle));
+  node.append(icon('ui-programme__action-icon', glyph), el('span', '', label));
+  if (key !== null) {
+    node.append(keycap(key, keyStyle));
   }
-  onPointerClick(node, listen);
+  onPointerClick(node, run);
   return node;
+}
+
+function actionRow(
+  entry: ProgrammeEntry,
+  confirmKey: string | null,
+  keyStyle: KeyStyle,
+  chillKey: boolean,
+): HTMLElement | null {
+  const row = el('div', 'ui-programme__actions');
+  if (entry.listen !== undefined) {
+    const key = chillKey && entry.chill !== undefined ? null : confirmKey;
+    row.append(actionButton('listen', PLAY, t('Listen'), entry.listen, key, keyStyle));
+  }
+  if (entry.chill !== undefined) {
+    const label = t('Chill on this stage');
+    const key = chillKey ? confirmKey : null;
+    row.append(actionButton('chill', SUNRISE, label, entry.chill, key, keyStyle));
+  }
+  return row.childElementCount === 0 ? null : row;
 }
 
 // The special's name, printed under the figures.
@@ -79,7 +107,7 @@ export function createSheet(): Sheet {
 
   return {
     element,
-    show(entry, confirmKey, keyStyle) {
+    show(entry, confirmKey, keyStyle, chillKey = false) {
       portrait = createPortrait(entry, 'ui-programme__frame');
       const about = el('div', 'ui-programme__about');
       about.append(
@@ -111,8 +139,9 @@ export function createSheet(): Sheet {
       if (entry.special !== undefined) {
         body.append(specialRow(entry.special));
       }
-      if (entry.listen !== undefined) {
-        body.append(listenButton(entry.listen, confirmKey, keyStyle));
+      const actions = actionRow(entry, confirmKey, keyStyle, chillKey);
+      if (actions !== null) {
+        body.append(actions);
       }
     },
     paint() {

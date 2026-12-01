@@ -1,7 +1,7 @@
 import type { ClassDefinition } from '../data/types';
 import { t } from '../shared/i18n';
 import { isClassToken } from '../shared/palette';
-import { el, icon, setText } from './dom';
+import { el, icon } from './dom';
 import { PHONE } from './icons';
 import { cssName } from './sun';
 import type { ClassPortrait } from './types';
@@ -37,13 +37,6 @@ export function swatchPortrait(classes: readonly ClassInfo[]): ClassPortrait {
   };
 }
 
-export interface ClassStepper {
-  readonly element: HTMLElement;
-  readonly previous: HTMLButtonElement;
-  readonly next: HTMLButtonElement;
-  set(classId: string): void;
-}
-
 const CHEVRON =
   '<path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
 
@@ -58,41 +51,6 @@ export function stepperArrow(label: string, flipped: boolean): HTMLButtonElement
   }
   button.append(glyph);
   return button;
-}
-
-export function createClassStepper(
-  classes: readonly ClassInfo[],
-  onStep: (side: -1 | 1) => void,
-): ClassStepper {
-  const element = el('div', 'ui-stepper');
-  const previous = stepperArrow(t('Previous class'), false);
-  const next = stepperArrow(t('Next class'), true);
-  const current = el('div', 'ui-stepper__current');
-  const dot = el('span', 'ui-swatch');
-  dot.setAttribute('aria-hidden', 'true');
-  const name = el('span', 'ui-stepper__name');
-  name.setAttribute('aria-live', 'polite');
-  current.append(dot, name);
-  element.append(previous, current, next);
-  previous.addEventListener('click', () => {
-    onStep(-1);
-  });
-  next.addEventListener('click', () => {
-    onStep(1);
-  });
-
-  return {
-    element,
-    previous,
-    next,
-    set(classId) {
-      const info = classes.find((entry) => entry.id === classId);
-      if (info !== undefined) {
-        dot.style.setProperty('--class-color', classColor(info));
-        setText(name, t(info.name));
-      }
-    },
-  };
 }
 
 // The style sheet shows it only on a touch screen held upright: the set is drawn for landscape.

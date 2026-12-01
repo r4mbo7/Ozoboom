@@ -2,7 +2,7 @@ import { freeClassId, isFreeClass } from '../shared/class-choice';
 import { trimPlayerName } from '../shared/player-name';
 import type { PlayerSlot } from '../sim/initial-state';
 import { PLAYER_IDS, type PlayerId } from '../sim/state';
-import type { NetMessage, PeerId, Role, Seat, Transport } from './types';
+import type { NetMessage, PeerId, Role, RoomScreen, Seat, Transport } from './types';
 
 const MAX_SEATS = PLAYER_IDS.length;
 
@@ -38,7 +38,12 @@ export interface Room {
   readonly festival: boolean;
   // Host only.
   setFestival(festival: boolean): void;
-  setSeat(change: { name?: string; classId?: string }): void;
+  // Where the room is: a guest follows the host.
+  readonly screen: RoomScreen;
+  // Host only. Back on the characters, nobody is ready any more.
+  setScreen(screen: RoomScreen): void;
+  // A change of character takes the seat's « Ready » back.
+  setSeat(change: SeatChange): void;
   // Host only: freezes the room and fires onStart here too.
   start(setId: string, seed: number, trackId: string): StartMessage;
   // Host only, once started: takes the team back to the room, without those who left the game.
@@ -49,6 +54,16 @@ export interface Room {
   onRefused(listener: (reason: RefusalReason, hostVersion: string) => void): () => void;
   onStart(listener: (start: StartMessage) => void): () => void;
   dispose(): void;
+}
+
+export interface SeatChange {
+  name?: string;
+  classId?: string;
+  ready?: boolean;
+}
+
+function unready(seat: Seat): Seat {
+  return { playerId: seat.playerId, peer: seat.peer, name: seat.name, classId: seat.classId };
 }
 
 function playerSlot(seat: Seat): PlayerSlot {
@@ -111,6 +126,13 @@ export function createRoom(transport: Transport, role: Role, profile: RoomProfil
   let setId: string | null = role === 'host' ? (profile.setId ?? null) : null;
   let endless = role === 'host' && profile.endless === true;
   let festival = role === 'host' && profile.festival === true;
+  let screen: RoomScreen = 'class';
+
+  // The characters first: whoever is there picks again and locks in.
+  const backToCharacters = (): void => {
+    screen = 'class';
+    seats = seats.map(unready);
+  };
 
   const notify = (): void => {
     for (const listener of [...changeListeners]) {
@@ -125,6 +147,7 @@ export function createRoom(transport: Transport, role: Role, profile: RoomProfil
       ...(setId === null ? {} : { setId }),
       ...(endless ? { endless } : {}),
       ...(festival ? { festival } : {}),
+      ...(screen === 'class' ? {} : { screen }),
     };
     sendToGuests(transport, seats, message);
     notify();
@@ -148,20 +171,27 @@ export function createRoom(transport: Transport, role: Role, profile: RoomProfil
     new Set(seats.filter((seat) => seat.peer !== except).map((seat) => seat.classId));
 
   // The host has the last word: a class another player has, or one it does not know, is refused.
-  const updateSeat = (peer: PeerId, change: { name?: string; classId?: string }): void => {
-    seats = seats.map((seat) =>
-      seat.peer === peer
-        ? {
-            ...seat,
-            name: change.name === undefined ? seat.name : trimPlayerName(change.name),
-            classId:
-              change.classId !== undefined &&
-              isFreeClass(profile.classIds, takenClasses(peer), change.classId)
-                ? change.classId
-                : seat.classId,
-          }
-        : seat,
-    );
+  const updateSeat = (peer: PeerId, change: SeatChange): void => {
+    seats = seats.map((seat) => {
+      if (seat.peer !== peer) {
+        return seat;
+      }
+      const classId =
+        change.classId !== undefined &&
+        isFreeClass(profile.classIds, takenClasses(peer), change.classId)
+          ? change.classId
+          : seat.classId;
+      // A lock in sent once the room left the characters does not count, a new name there keeps it.
+      const wanted = change.ready ?? seat.ready === true;
+      const ready =
+        classId === seat.classId && wanted && (screen === 'class' || seat.ready === true);
+      return {
+        ...unready(seat),
+        name: change.name === undefined ? seat.name : trimPlayerName(change.name),
+        classId,
+        ...(ready ? { ready } : {}),
+      };
+    });
   };
 
   // During a game the others hear nothing: the seat is gone from the next one.
@@ -171,6 +201,10 @@ export function createRoom(transport: Transport, role: Role, profile: RoomProfil
     }
     seats = seats.filter((seat) => seat.peer !== peer);
     if (!started) {
+      // Alone, the host waits for a friend on the characters, its pick unlocked.
+      if (seats.length < 2) {
+        backToCharacters();
+      }
       publish();
     }
   };
@@ -199,6 +233,10 @@ export function createRoom(transport: Transport, role: Role, profile: RoomProfil
               classId: freeClassId(profile.classIds, takenClasses(), message.classId),
             },
           ].sort((a, b) => a.playerId - b.playerId);
+          // A friend who arrives on the stages picks their character with everyone.
+          if (screen === 'stage') {
+            backToCharacters();
+          }
           publish();
         }
         return;
@@ -221,6 +259,7 @@ export function createRoom(transport: Transport, role: Role, profile: RoomProfil
         setId = message.setId ?? null;
         endless = message.endless === true;
         festival = message.festival === true;
+        screen = message.screen ?? 'class';
         notify();
         return;
       case 'refused':
@@ -297,6 +336,19 @@ export function createRoom(transport: Transport, role: Role, profile: RoomProfil
         publish();
       }
     },
+    get screen() {
+      return screen;
+    },
+    setScreen(next) {
+      if (role === 'host' && !started && next !== screen) {
+        if (next === 'class') {
+          backToCharacters();
+        } else {
+          screen = next;
+        }
+        publish();
+      }
+    },
     setSeat(change) {
       if (started) {
         return;
@@ -308,6 +360,7 @@ export function createRoom(transport: Transport, role: Role, profile: RoomProfil
         const message: NetMessage = { type: 'seat' };
         if (change.name !== undefined) message.name = change.name;
         if (change.classId !== undefined) message.classId = change.classId;
+        if (change.ready !== undefined) message.ready = change.ready;
         transport.broadcast(message);
       }
     },
@@ -334,6 +387,7 @@ export function createRoom(transport: Transport, role: Role, profile: RoomProfil
         throw new Error('the room is already open');
       }
       started = false;
+      backToCharacters();
       publish();
     },
     onChange(listener) {

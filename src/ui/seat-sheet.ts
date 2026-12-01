@@ -1,8 +1,10 @@
 import { defaultName, t } from '../shared/i18n';
+import { trimPlayerName } from '../shared/player-name';
 import type { PlayerId } from '../sim/state';
 import { type ClassInfo, classColor } from './class-picker';
 import { createClassSheet } from './class-sheet';
-import { el, icon, keycap, replay, setText } from './dom';
+import { button, copyText, el, icon, keycap, replay, setText } from './dom';
+import { createPseudoInput } from './pseudo-field';
 import { CHECK } from './icons';
 import type { CreatePortrait } from './types';
 
@@ -10,13 +12,17 @@ import type { CreatePortrait } from './types';
 // they are ready.
 export interface SeatSheet {
   readonly element: HTMLElement;
+  readonly field: HTMLInputElement;
   show(info: ClassInfo, ready: boolean): void;
+  // Online: the player's name and whether they host, the own one typed here.
+  name(name: string, tag: string, own: boolean): void;
 }
 
 export function createSeatSheet(
   playerId: PlayerId,
   classes: readonly ClassInfo[],
   portrait: CreatePortrait,
+  rename?: (name: string) => void,
 ): SeatSheet {
   const element = el('section', 'ui-seatsheet');
   element.dataset.seat = String(playerId + 1);
@@ -26,11 +32,17 @@ export function createSeatSheet(
   const state = el('span', 'ui-seatsheet__state');
   const stateText = el('span', 'ui-seatsheet__statetext');
   state.append(icon('ui-seatsheet__check', CHECK), stateText);
-  head.append(
-    el('span', 'ui-seatsheet__number', String(playerId + 1)),
-    el('span', 'ui-seatsheet__who', defaultName(playerId)),
-    state,
-  );
+  const who = el('span', 'ui-seatsheet__who', defaultName(playerId));
+  const tag = el('span', 'ui-seatsheet__tag');
+  tag.hidden = true;
+  const field = createPseudoInput(t('Name'), {});
+  field.className = 'ui-seatsheet__field';
+  field.placeholder = defaultName(playerId);
+  field.hidden = true;
+  field.addEventListener('input', () => {
+    rename?.(trimPlayerName(field.value));
+  });
+  head.append(el('span', 'ui-seatsheet__number', String(playerId + 1)), who, field, tag, state);
   const big = portrait();
   const stage = el('div', 'ui-seatsheet__stage');
   stage.append(big.element);
@@ -40,6 +52,18 @@ export function createSeatSheet(
 
   return {
     element,
+    field,
+    name(shown, tagText, own) {
+      element.setAttribute('aria-label', shown);
+      setText(who, shown);
+      who.hidden = own;
+      field.hidden = !own;
+      if (own && document.activeElement !== field && field.value !== shown) {
+        field.value = shown;
+      }
+      setText(tag, tagText);
+      tag.hidden = tagText === '';
+    },
     show(chosen, ready) {
       big.setClass(chosen.id);
       element.style.setProperty('--class-color', classColor(chosen));
@@ -116,6 +140,58 @@ export function createInvite(): Invite {
     },
     knock() {
       replay(element, 'knock');
+    },
+  };
+}
+
+// Online, where the next player joins: the room's code, and its link to copy and send.
+export interface RoomInvite {
+  readonly element: HTMLElement;
+  readonly copy: HTMLButtonElement;
+  show(code: string, link: string): void;
+  // Copies the link, as the copy button does.
+  invite(): void;
+}
+
+export function createRoomInvite(): RoomInvite {
+  const element = el('div', 'ui-invite ui-invite--room');
+  const code = el('p', 'ui-invite__code');
+  const link = el('p', 'ui-invite__link');
+  const copy = button('ui-button ui-invite__copy', t('Copy the link'));
+  copy.tabIndex = -1;
+  const status = el('p', 'ui-invite__status');
+  status.setAttribute('role', 'status');
+  const body = el('div', 'ui-invite__body');
+  body.append(el('p', 'ui-invite__text', t('Invite a friend')), code, link, copy, status);
+  element.append(el('span', 'ui-invite__plus', '+'), body);
+  let shown = '';
+
+  async function copyNow(): Promise<void> {
+    if (await copyText(navigator.clipboard, shown)) {
+      setText(status, t('Link copied'));
+    } else {
+      const range = document.createRange();
+      range.selectNodeContents(link);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      setText(status, t('Link selected: copy it with Ctrl+C.'));
+    }
+  }
+
+  copy.addEventListener('click', () => {
+    void copyNow();
+  });
+  return {
+    element,
+    copy,
+    show(nextCode, nextLink) {
+      shown = nextLink;
+      setText(code, nextCode);
+      setText(link, nextLink);
+    },
+    invite() {
+      void copyNow();
     },
   };
 }

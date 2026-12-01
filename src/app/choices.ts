@@ -12,6 +12,8 @@ export type Room = Pick<
   | 'setSeatName'
   | 'createRoom'
   | 'joinRoom'
+  | 'setSeatReady'
+  | 'setScreen'
   | 'launch'
   | 'setStage'
   | 'setNight'
@@ -42,7 +44,9 @@ export type ChoiceCallbacks = Pick<
   | 'onSeatName'
   | 'onCreateRoom'
   | 'onJoinRoom'
-  | 'onLaunch'
+  | 'onSeatReady'
+  | 'onRoomScreen'
+  | 'onLaunchRoom'
   | 'onConfirmClass'
   | 'onChooseStage'
   | 'onToggleEndless'
@@ -116,9 +120,19 @@ export function choiceCallbacks(env: ChoicesEnv): ChoiceCallbacks {
       void audio.start();
       env.room().joinRoom(code);
     },
-    onLaunch() {
+    onSeatReady(ready) {
       void audio.start();
-      env.room().launch();
+      env.room().setSeatReady(ready);
+    },
+    onRoomScreen(screen) {
+      if (!guestInRoom()) {
+        env.room().setScreen(screen);
+      }
+    },
+    onLaunchRoom() {
+      if (!guestInRoom()) {
+        env.room().launch();
+      }
     },
     // One player, or none on a touch screen, plays as solo plays; two or more play together.
     onConfirmClass() {

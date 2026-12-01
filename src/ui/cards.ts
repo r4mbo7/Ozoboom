@@ -10,7 +10,7 @@ import type {
   WeaponRole,
 } from '../data/types';
 import type { PlayerId, PlayerState, SimEvent, UpgradeOffer } from '../sim/state';
-import { t } from '../shared/i18n';
+import { listOf, t } from '../shared/i18n';
 import { growsSkillAlone, leadStat, upgradeForm } from '../sim/stats';
 import { propHit } from './class-figures';
 import { formatNumber } from './format';
@@ -399,13 +399,6 @@ export function pickOf(event: SimEvent): { playerId: PlayerId; cardId: string } 
     default:
       return null;
   }
-}
-
-function listOf(names: readonly string[]): string {
-  const last = names.at(-1);
-  return names.length < 2 || last === undefined
-    ? names.join('')
-    : t('{names} and {last}', { names: names.slice(0, -1).join(', '), last });
 }
 
 export interface RemoteChoice {

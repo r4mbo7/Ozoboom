@@ -1,20 +1,26 @@
-export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 6;
 const PEER_ID_PREFIX = 'ozoboom-';
+// The largest multiple of 10 under 256: a byte at or above it is drawn again, so no digit is favored.
+const UNBIASED_BYTES = 250;
+const CODE_PATTERN = new RegExp(`^\\d{${String(CODE_LENGTH)}}$`);
 
 const JOIN_PARAMETER = 'rejoindre';
 
 export function generateCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
-  // 256 is a multiple of the alphabet size, so the modulo does not bias the draw.
-  return Array.from(bytes, (byte) => CODE_ALPHABET.charAt(byte % CODE_ALPHABET.length)).join('');
+  let code = '';
+  while (code.length < CODE_LENGTH) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(CODE_LENGTH))) {
+      if (byte < UNBIASED_BYTES && code.length < CODE_LENGTH) {
+        code += String(byte % 10);
+      }
+    }
+  }
+  return code;
 }
 
 export function normalizeCode(input: string): string | null {
-  const code = input.replace(/\s+/g, '').toUpperCase();
-  const valid =
-    code.length === CODE_LENGTH && Array.from(code).every((c) => CODE_ALPHABET.includes(c));
-  return valid ? code : null;
+  const code = input.replace(/\s+/g, '');
+  return CODE_PATTERN.test(code) ? code : null;
 }
 
 export function parseJoinCode(hash: string): string | null {

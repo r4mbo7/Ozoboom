@@ -11,7 +11,13 @@ export interface Seat {
   // Empty when the player typed none: each screen names it in its own language.
   name: string;
   classId: string;
+  // Locked in on the character screen. Absent means still choosing.
+  ready?: boolean;
 }
+
+// Where the room is: everyone picks their character, then the host the stage.
+export type RoomScreen = 'stage' | 'class';
+export const ROOM_SCREENS: readonly RoomScreen[] = ['stage', 'class'];
 
 export type NetMessage =
   | { type: 'hello'; version: string; name: string; classId: string }
@@ -22,8 +28,10 @@ export type NetMessage =
       setId?: string;
       endless?: boolean;
       festival?: boolean;
+      // Absent means the character screen.
+      screen?: RoomScreen;
     }
-  | { type: 'seat'; name?: string; classId?: string }
+  | { type: 'seat'; name?: string; classId?: string; ready?: boolean }
   | {
       type: 'start';
       seed: number;
