@@ -24,7 +24,36 @@ export const ACTION_NAMES: Readonly<Record<Action, () => string>> = {
   placeTrap: () => t('Move a trap'),
   skill: () => t('Special'),
   dash: () => t('Dash'),
+  emoteUp: () => t('Sun'),
+  emoteDown: () => t('Fireworks'),
+  emoteLeft: () => t('Heart'),
+  emoteRight: () => t('Arrow'),
 };
+
+export interface Group<A extends Action> {
+  readonly name: () => string;
+  readonly actions: readonly A[];
+  // One slot per action, the actions side by side across the panel.
+  readonly strip?: boolean;
+}
+
+export const KEYBOARD_GROUPS: readonly Group<KeyboardAction>[] = [
+  { name: () => t('Move'), actions: ['moveUp', 'moveDown', 'moveLeft', 'moveRight'] },
+  { name: () => t('Actions'), actions: ['fire', 'placeTrap', 'skill', 'dash'] },
+  {
+    name: () => t('Emotes'),
+    actions: ['emoteUp', 'emoteDown', 'emoteLeft', 'emoteRight'],
+    strip: true,
+  },
+];
+
+export const GAMEPAD_GROUPS: readonly Group<GamepadAction>[] = [
+  { name: () => t('Actions'), actions: ['fire', 'placeTrap', 'skill', 'dash'] },
+];
+
+export function groupSlots(group: Group<Action>): readonly Slot[] {
+  return group.strip === true ? [0] : [0, 1];
+}
 
 export function inputOf(
   profile: KeyProfile,

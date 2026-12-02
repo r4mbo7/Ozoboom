@@ -19,6 +19,7 @@ export interface Prefs {
   hitSound: boolean;
   autoFire: boolean;
   autoAim: boolean;
+  fullFrameRate: boolean;
   classId: string;
   stageId: string;
   // The next game does not play it again.
@@ -41,6 +42,7 @@ const KEYS: Readonly<Record<StoredPref, string>> = {
   hitSound: 'ozoboom.hitSound',
   autoFire: 'ozoboom.autoFire',
   autoAim: 'ozoboom.autoAim',
+  fullFrameRate: 'ozoboom.fullFrameRate',
   classId: 'ozoboom.classId',
   stageId: 'ozoboom.stageId',
   trackId: 'ozoboom.trackId',
@@ -63,6 +65,7 @@ export function loadPrefs(storage: () => Storage | null, defaults: Prefs): Prefs
     hitSound: readFlag(storage, KEYS.hitSound) ?? defaults.hitSound,
     autoFire: readFlag(storage, KEYS.autoFire) ?? defaults.autoFire,
     autoAim: readFlag(storage, KEYS.autoAim) ?? defaults.autoAim,
+    fullFrameRate: readFlag(storage, KEYS.fullFrameRate) ?? defaults.fullFrameRate,
     classId: readItem(storage, KEYS.classId) ?? defaults.classId,
     stageId: readItem(storage, KEYS.stageId) ?? defaults.stageId,
     trackId: readItem(storage, KEYS.trackId) ?? defaults.trackId,
@@ -88,6 +91,7 @@ export function loadPlayerPrefs(
     hitSound: false,
     autoFire: true,
     autoAim: true,
+    fullFrameRate: false,
     classId: DEFAULT_CLASS_ID,
     stageId: firstSetId,
     trackId: '',

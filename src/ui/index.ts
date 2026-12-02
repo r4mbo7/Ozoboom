@@ -147,7 +147,9 @@ function screenMenus(
   return {
     title(edges, frame) {
       screens.title.handle(edges);
-      screens.title.follow(frame.menuPosition ?? null, calm());
+      if (frame.paints !== false) {
+        screens.title.follow(frame.menuPosition ?? null, calm());
+      }
     },
     programme(edges) {
       screens.programme.handle(edges);

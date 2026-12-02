@@ -2,13 +2,7 @@ import { locale } from '../shared/i18n';
 import { EIGHTH_SECONDS } from '../audio/ambience';
 import { beatSeconds } from '../audio/clock';
 import { weaponTake } from '../audio/sfx';
-import {
-  APP_VERSION,
-  buildFeedbackReport,
-  feedbackMeta,
-  githubFormLink,
-  openFeedback,
-} from '../feedback';
+import { APP_VERSION, buildFeedbackReport, feedbackMeta, relay, openFeedback } from '../feedback';
 import type { OnlineMeta } from '../feedback/report';
 import { TRACKS } from '../data/tracks';
 import { playedSets } from '../data/played-sets';
@@ -19,6 +13,7 @@ import type { DeviceId, InputSnapshot } from '../input/intents';
 import { createKeyNames, learnKeyboardLayout } from '../input/key-names';
 import { createPlayerKeys } from '../input/profile';
 import { createPortraits, createRenderer, paintMask } from '../render';
+import { createFramePace } from '../render/frame-pace';
 import { NO_ARENA_GUIDE, arenaGuide } from './arena-guide';
 import type { GameEvent, GameMode } from '../shared/stats';
 import type { MenuHeard } from '../shared/menu-score';
@@ -52,6 +47,7 @@ import { createBackgroundPlay } from './background-play';
 import { createDefeatFade } from './defeat-fade';
 import { createDialogs } from './dialogs';
 import { createFpsMeter } from './fps';
+import { frameTarget, hidesStage } from './frame-target';
 import { createGameSound } from './game-audio';
 import { createStageScores } from './stage-score';
 import { createFixedStepLoop } from './loop';
@@ -243,6 +239,7 @@ export async function startGame(
   let played = false;
   let momentStep: ((state: SimState) => void) | null = null;
   const fps = createFpsMeter();
+  const pace = createFramePace();
   const probe =
     dev.mode === null
       ? null
@@ -500,6 +497,7 @@ export async function startGame(
       hitSound: prefs.hitSound,
       autoFire: prefs.autoFire,
       autoAim: prefs.autoAim,
+      fullFrameRate: prefs.fullFrameRate,
       pseudo: prefs.pseudo,
       device: view.merged.device,
     });
@@ -633,7 +631,11 @@ export async function startGame(
           ...onlineMeta(onlineMatch, online, interruption),
         }),
       );
-      return openFeedback(root, report, githubFormLink(), { device, prompts, onClose });
+      return openFeedback(root, report, relay(import.meta.env.VITE_FEEDBACK_URL), {
+        device,
+        prompts,
+        onClose,
+      });
     });
   }
 
@@ -934,9 +936,10 @@ export async function startGame(
       : match.players;
   }
 
-  function uiFrame(snapshot: InputSnapshot): UiFrame {
+  function uiFrame(snapshot: InputSnapshot, paints: boolean): UiFrame {
     return {
       snapshot,
+      paints,
       resumesAt: resumeBeat.at,
       entry: entryClock.entry === null ? null : poster,
       players: uiPlayers,
@@ -1079,7 +1082,7 @@ export async function startGame(
     }
   }
 
-  function render(alpha: number): void {
+  function render(alpha: number, timeMs: number): void {
     // Online, the sim stops at the end: a moving alpha would swing the last two ticks back and forth.
     if (pause.stopsTheSet || screen === 'ending') {
       alpha = frozenAlpha;
@@ -1092,18 +1095,30 @@ export async function startGame(
       return;
     }
     const start = performance.now();
-    weaponScenes.frame(start, prefs.calmMode || prefersCalmMode(), session.frame);
     stageScores.frame(session.frame);
-    renderer.render(
-      session.frame,
-      alpha,
-      !stillness.draws(session.frame, stageSize.width, stageSize.height),
-    );
+    // Input and the interface keep every frame: a gamepad tap can last a single one.
+    const draws = pace.draws(timeMs, frameTarget(screen, prefs.fullFrameRate));
+    if (draws) {
+      // A report's frame rate is the set's: the menus are capped lower on purpose.
+      if (screen === 'game') {
+        fps.frame(timeMs);
+      }
+      weaponScenes.frame(start, prefs.calmMode || prefersCalmMode(), session.drawn);
+      renderer.render(
+        session.drawn,
+        alpha,
+        hidesStage(screen) || !stillness.draws(session.drawn, stageSize.width, stageSize.height),
+      );
+    }
     const rendered = performance.now();
     if (uiSnapshot !== null && !dialogs.open) {
-      ui.update(session.frame, uiFrame(uiSnapshot), content);
+      ui.update(session.frame, uiFrame(uiSnapshot, draws), content);
     }
-    session.endFrame();
+    if (draws) {
+      session.endFrame();
+    } else {
+      session.endUndrawnFrame();
+    }
     if (probe !== null) {
       const end = performance.now();
       probe.cost.render += rendered - start;
@@ -1123,8 +1138,7 @@ export async function startGame(
       },
     },
     {
-      begin(time) {
-        fps.frame(time);
+      begin() {
         beginFrame();
         catchUp = CATCH_UP_TICKS_PER_FRAME;
       },
@@ -1212,6 +1226,7 @@ function settingsCallbacks(
   | 'onToggleHitSound'
   | 'onToggleAutoFire'
   | 'onToggleAutoAim'
+  | 'onToggleFullFrameRate'
   | 'onSetPseudo'
   | 'onChooseLocale'
   | 'onFeedback'
@@ -1233,6 +1248,7 @@ function settingsCallbacks(
     onToggleHitSound: settings.setHitSound,
     onToggleAutoFire: settings.setAutoFire,
     onToggleAutoAim: settings.setAutoAim,
+    onToggleFullFrameRate: settings.setFullFrameRate,
     onSetPseudo(pseudo) {
       settings.remember('pseudo', pseudo);
     },

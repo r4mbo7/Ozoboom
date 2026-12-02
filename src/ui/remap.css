@@ -85,6 +85,35 @@
   min-width: 0;
 }
 
+.ui-remap__strip {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 8px;
+}
+
+.ui-remap__strip .ui-remap__group-name {
+  grid-column: 1 / -1;
+}
+
+.ui-remap__strip .ui-remap__row {
+  grid-template-columns: minmax(0, 1fr) minmax(96px, max-content);
+}
+
+/* A long name, or a long key beside it, takes a second line rather than an ellipsis or a cut. */
+.ui-remap__strip .ui-remap__action {
+  font-size: 15px;
+  line-height: 1.1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Under four names and their keys side by side, two by two. */
+@media (max-width: 1000px) {
+  .ui-remap__strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .ui-remap__group-name {
   margin: 0 0 2px;
   padding-inline-start: 18px;

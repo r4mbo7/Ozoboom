@@ -12,4 +12,6 @@ interface ImportMetaEnv {
   readonly VITE_STATS_URL?: string;
   // Base URL of the leaderboard Worker (ADR 0023), full game only; unset means no run is sent.
   readonly VITE_LEADERBOARD_URL?: string;
+  // Base URL of the feedback Worker (ADR 0030); unset means « Send » fails and the player can copy.
+  readonly VITE_FEEDBACK_URL?: string;
 }

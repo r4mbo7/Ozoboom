@@ -18,6 +18,8 @@ export interface UiFrame {
   devices?: readonly { device: DeviceId; snapshot: InputSnapshot }[];
   // What the menus play as it is heard; absent or null while they are silent.
   menuPosition?: MenuHeard | null;
+  // False on a frame the screen does not draw: the title's sky, repainted whole, keeps its light.
+  paints?: boolean;
   // Where a point of the arena shows, in pixels of the game's view.
   toScreen?: (point: Vec2) => Vec2;
   // The page time (`performance.now`) of the beat the game resumes on, its cards answered, while it
@@ -214,6 +216,7 @@ export interface UiCallbacks {
   onToggleHitSound(enabled: boolean): void;
   onToggleAutoFire(enabled: boolean): void;
   onToggleAutoAim(enabled: boolean): void;
+  onToggleFullFrameRate(enabled: boolean): void;
   onSetPseudo(pseudo: string): void;
   onBoardName(pseudo: string): void;
   // The game reloads in it (ADR 0017).
@@ -271,6 +274,7 @@ export interface Ui {
     hitSound: boolean;
     autoFire: boolean;
     autoAim: boolean;
+    fullFrameRate: boolean;
     pseudo: string;
     device: InputDevice;
   }): void;

@@ -20,6 +20,10 @@ export const KEYBOARD_ACTIONS = [
   'placeTrap',
   'skill',
   'dash',
+  'emoteUp',
+  'emoteDown',
+  'emoteLeft',
+  'emoteRight',
 ] as const satisfies readonly Control[];
 
 export type KeyboardAction = (typeof KEYBOARD_ACTIONS)[number];
@@ -55,6 +59,10 @@ export const DEFAULT_KEY_PROFILE: KeyProfile = {
     placeTrap: ['Mouse2', 'KeyF'],
     skill: ['KeyE', null],
     dash: ['ShiftLeft', 'ShiftRight'],
+    emoteUp: ['Digit1', null],
+    emoteDown: ['Digit2', null],
+    emoteLeft: ['Digit3', null],
+    emoteRight: ['Digit4', null],
   },
   gamepad: {
     fire: [StandardButton.RT, null],
@@ -250,21 +258,30 @@ export function parseKeyProfile(text: string | null): KeyProfile | null {
   };
 }
 
+// A default never takes an input the stored actions already use: one input, one action.
 function readSlots<A extends string, T>(
   value: unknown,
   actions: readonly A[],
   defaults: Readonly<Record<A, Slots<T>>>,
   valid: (input: unknown) => input is T,
 ): Record<A, Slots<T>> {
-  const table: Record<A, Slots<T>> = { ...defaults };
+  const stored: Partial<Record<A, Slots<T>>> = {};
   for (const action of actions) {
     const slots = isRecord(value) ? value[action] : undefined;
     const read = (input: unknown): T | null | undefined =>
       input === null ? null : valid(input) ? input : undefined;
     const first = Array.isArray(slots) ? read(slots[0]) : undefined;
     const second = Array.isArray(slots) ? read(slots[1]) : undefined;
-    table[action] =
-      first === undefined || second === undefined ? defaults[action] : [first, second];
+    if (first !== undefined && second !== undefined) {
+      stored[action] = [first, second];
+    }
+  }
+  const used = new Set(actions.flatMap((action) => stored[action] ?? []));
+  const free = (input: T | null): T | null => (input !== null && used.has(input) ? null : input);
+  const table: Record<A, Slots<T>> = { ...defaults };
+  for (const action of actions) {
+    const [first, second] = defaults[action];
+    table[action] = stored[action] ?? [free(first), free(second)];
   }
   return table;
 }

@@ -31,6 +31,11 @@ export function createHitSoundToggle(): Toggle {
   return createToggle(t('Hit sound'), t('A note for every hit'), t('On'), t('Off'));
 }
 
+// On, the game draws every refresh of the screen; the menus stay at about 30 frames a second.
+export function createFrameRateToggle(): Toggle {
+  return createToggle(t('Frame rate'), t('60 spares the graphics card'), t('Max'), '60');
+}
+
 // The touch screen always fires and aims by itself: these switches only show elsewhere.
 export function createAutoFireToggle(): Toggle {
   return assistToggle(t('Auto fire'), t('Without holding fire'));

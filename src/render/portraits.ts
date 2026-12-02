@@ -3,6 +3,7 @@ import type { ClassDefinition, SkillDefinition } from '../data/types';
 import { paletteAt } from '../shared/palette';
 import { TICKS_PER_BEAT, TICK_MS } from '../shared/tempo';
 import { checkDrawings } from './drawings';
+import { MENU_FPS, createFramePace } from './frame-pace';
 import { holdRenderer, rebuildInstructions } from './held-renderer';
 import { paintPortraitDisc } from './portrait-canvas';
 import {
@@ -100,6 +101,7 @@ export function createPortraits(classes: readonly PortraitClass[], calm: () => b
   let textures: Textures | null = null;
   let startedAt = Number.NaN;
   let frameRequest = 0;
+  const pace = createFramePace();
   let rendererRank = 0;
   // A refused context leaves the discs on, and is asked for again the next time portraits show.
   const held = holdRenderer(() => createWebGLRenderer(RENDERER), {
@@ -177,10 +179,12 @@ export function createPortraits(classes: readonly PortraitClass[], calm: () => b
     if (pixi === null) {
       return;
     }
-    const now = ticksAt(time);
-    for (const view of views.values()) {
-      if (view.visible) {
-        draw(view, view.canvas, pixi, now);
+    if (pace.draws(time, MENU_FPS)) {
+      const now = ticksAt(time);
+      for (const view of views.values()) {
+        if (view.visible) {
+          draw(view, view.canvas, pixi, now);
+        }
       }
     }
     wake();

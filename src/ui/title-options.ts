@@ -19,6 +19,7 @@ export type TitleOptionActions = Pick<
   | 'toggleHitSound'
   | 'toggleAutoFire'
   | 'toggleAutoAim'
+  | 'toggleFullFrameRate'
   | 'setPseudo'
 >;
 
@@ -31,6 +32,7 @@ type TitleOptionCallbacks = Pick<
   | 'onToggleHitSound'
   | 'onToggleAutoFire'
   | 'onToggleAutoAim'
+  | 'onToggleFullFrameRate'
   | 'onSetPseudo'
 >;
 
@@ -52,6 +54,7 @@ export function createTitleOptions(
     hitSound: false,
     autoFire: false,
     autoAim: false,
+    fullFrameRate: false,
     pseudo: '',
   };
 
@@ -105,6 +108,10 @@ export function createTitleOptions(
       toggleAutoAim() {
         change({ autoAim: !options.autoAim });
         callbacks.onToggleAutoAim(options.autoAim);
+      },
+      toggleFullFrameRate() {
+        change({ fullFrameRate: !options.fullFrameRate });
+        callbacks.onToggleFullFrameRate(options.fullFrameRate);
       },
       setPseudo(pseudo) {
         change({ pseudo });

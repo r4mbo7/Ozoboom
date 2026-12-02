@@ -1,26 +1,22 @@
 import type { InputDevice } from '../input/intents';
 import type { KeyNames } from '../input/key-names';
-import type { GamepadAction, KeyProfile, KeyboardAction, Slot } from '../input/profile';
+import type { KeyProfile, Slot } from '../input/profile';
 import { t } from '../shared/i18n';
 import { keysOf } from '../shared/records';
 import { button, el, fillHint, keycap } from './dom';
 import type { Prompts } from './prompts';
-import { type Action, ACTION_NAMES, type Tab, inputOf, nameOf } from './remap-model';
+import {
+  type Action,
+  ACTION_NAMES,
+  GAMEPAD_GROUPS,
+  type Group,
+  KEYBOARD_GROUPS,
+  type Tab,
+  groupSlots,
+  inputOf,
+  nameOf,
+} from './remap-model';
 import { type Toggle, createToggle } from './toggle';
-
-interface Group<A extends Action> {
-  readonly name: () => string;
-  readonly actions: readonly A[];
-}
-
-const KEYBOARD_GROUPS: readonly Group<KeyboardAction>[] = [
-  { name: () => t('Move'), actions: ['moveUp', 'moveDown', 'moveLeft', 'moveRight'] },
-  { name: () => t('Actions'), actions: ['fire', 'placeTrap', 'skill', 'dash'] },
-];
-
-const GAMEPAD_GROUPS: readonly Group<GamepadAction>[] = [
-  { name: () => t('Actions'), actions: ['fire', 'placeTrap', 'skill', 'dash'] },
-];
 
 export interface SlotButton {
   readonly node: HTMLButtonElement;
@@ -173,12 +169,15 @@ function panel(on: Tab, groups: readonly Group<Action>[], slots: SlotButton[]): 
   const node = el('div', 'ui-remap__panel');
   node.setAttribute('role', 'tabpanel');
   for (const group of groups) {
-    const section = el('section', 'ui-remap__group');
+    const section = el(
+      'section',
+      group.strip === true ? 'ui-remap__group ui-remap__strip' : 'ui-remap__group',
+    );
     section.append(el('h3', 'ui-remap__group-name', group.name()));
     for (const action of group.actions) {
       const row = el('div', 'ui-remap__row');
       row.append(el('span', 'ui-remap__action', ACTION_NAMES[action]()));
-      for (const slot of [0, 1] as const) {
+      for (const slot of groupSlots(group)) {
         const slotNode = button('ui-remap__slot', '');
         slots.push({ node: slotNode, tab: on, action, slot });
         row.append(slotNode);

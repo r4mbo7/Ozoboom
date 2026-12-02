@@ -16,6 +16,7 @@ import { TITLE_AT_REST, type TitleLight, heardFrom, titleLightOf } from './title
 import {
   createAutoAimToggle,
   createAutoFireToggle,
+  createFrameRateToggle,
   createHitSoundToggle,
   createToggle,
 } from './toggle';
@@ -47,6 +48,7 @@ export interface TitleActions {
   toggleHitSound(): void;
   toggleAutoFire(): void;
   toggleAutoAim(): void;
+  toggleFullFrameRate(): void;
   setPseudo(pseudo: string): void;
   controls(): void;
   chooseLocale(locale: Locale): void;
@@ -66,6 +68,7 @@ export interface TitleOptions {
   readonly hitSound: boolean;
   readonly autoFire: boolean;
   readonly autoAim: boolean;
+  readonly fullFrameRate: boolean;
   readonly pseudo: string;
 }
 
@@ -375,6 +378,7 @@ export function createTitle(prompts: Prompts, actions: TitleActions): TitleScree
   const hitSound = createHitSoundToggle();
   const autoFire = createAutoFireToggle();
   const autoAim = createAutoAimToggle();
+  const frameRate = createFrameRateToggle();
   const pseudo = createPseudoSetting((typed) => {
     actions.setPseudo(typed);
   });
@@ -463,6 +467,7 @@ export function createTitle(prompts: Prompts, actions: TitleActions): TitleScree
         hitSound.button,
         autoFire.button,
         autoAim.button,
+        frameRate.button,
         keys,
         pseudo.row,
         language,
@@ -579,6 +584,12 @@ export function createTitle(prompts: Prompts, actions: TitleActions): TitleScree
       autoAim.button,
       () => {
         actions.toggleAutoAim();
+      },
+    ],
+    [
+      frameRate.button,
+      () => {
+        actions.toggleFullFrameRate();
       },
     ],
     [
@@ -824,6 +835,7 @@ export function createTitle(prompts: Prompts, actions: TitleActions): TitleScree
       hitSound.set(options.hitSound);
       autoFire.set(options.autoFire);
       autoAim.set(options.autoAim);
+      frameRate.set(options.fullFrameRate);
       pseudo.set(options.pseudo);
     },
     setVisits(count) {

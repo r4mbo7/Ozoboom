@@ -28,6 +28,7 @@ export interface Settings {
   readonly setHitSound: (enabled: boolean) => void;
   readonly setAutoFire: (enabled: boolean) => void;
   readonly setAutoAim: (enabled: boolean) => void;
+  readonly setFullFrameRate: (enabled: boolean) => void;
 }
 
 export function createSettings(
@@ -102,6 +103,9 @@ export function createSettings(
     setAutoAim(enabled) {
       remember('autoAim', enabled);
       autoAimToggle.set(enabled);
+    },
+    setFullFrameRate(enabled) {
+      remember('fullFrameRate', enabled);
     },
   };
 }

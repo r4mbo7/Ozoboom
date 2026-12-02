@@ -1,9 +1,9 @@
 import type { MenuIntents } from '../input/intents';
 import { navigateMenu } from '../ui/navigation';
-import { FEEDBACK_TYPES } from './github';
+import { FEEDBACK_TYPES } from '../shared/feedback';
 import type { FeedbackType } from './types';
 
-export type FormItem = 'type' | 'message' | 'discord' | 'context' | 'send' | 'copy' | 'close';
+export type FormItem = 'discord' | 'type' | 'message' | 'copy' | 'send' | 'close';
 
 export interface FormStep {
   index: number;
@@ -38,7 +38,7 @@ export function shiftType(type: FeedbackType | null, shift: -1 | 0 | 1): Feedbac
     return type;
   }
   const count = FEEDBACK_TYPES.length;
-  const current = FEEDBACK_TYPES.findIndex((option) => option.id === type);
+  const current = type === null ? -1 : FEEDBACK_TYPES.indexOf(type);
   const next = current === -1 ? (shift === 1 ? 0 : count - 1) : (current + shift + count) % count;
-  return FEEDBACK_TYPES[next]?.id ?? null;
+  return FEEDBACK_TYPES[next] ?? null;
 }

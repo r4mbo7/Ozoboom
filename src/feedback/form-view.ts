@@ -1,14 +1,12 @@
+import { MAX_FEEDBACK_MESSAGE } from '../shared/feedback';
 import { t } from '../shared/i18n';
 import { button, el, fillHint, icon, setText } from '../ui/dom';
 import { formatNumber } from '../ui/format';
-import { EYE, SENT } from '../ui/icons';
+import { DISCORD, SENT, WARNING } from '../ui/icons';
 import type { DevicePrompts } from '../ui/prompts';
-import { type Toggle, createToggle } from '../ui/toggle';
-import { FEEDBACK_TYPES } from './github';
+import { feedbackTypeOptions } from './draft';
 import type { FormItem } from './navigation';
 import type { FeedbackType } from './types';
-
-const MAX_MESSAGE_LENGTH = 2000;
 
 export interface Page {
   element: HTMLElement;
@@ -23,6 +21,12 @@ export interface TypeChip {
   node: HTMLButtonElement;
 }
 
+export interface FailureNotice {
+  element: HTMLElement;
+  text: HTMLElement;
+  copy: HTMLButtonElement;
+}
+
 export interface FeedbackView {
   layer: HTMLElement;
   form: Page;
@@ -31,9 +35,8 @@ export interface FeedbackView {
   messageField: HTMLElement;
   textarea: HTMLTextAreaElement;
   send: HTMLButtonElement;
-  truncatedNote: HTMLElement;
+  notice: FailureNotice;
   paintType(type: FeedbackType | null): void;
-  paintAttached(on: boolean): void;
   paintCount(): void;
 }
 
@@ -48,16 +51,7 @@ interface MessageField {
   counter: HTMLElement;
 }
 
-interface ContextPanel {
-  attach: Toggle;
-  context: HTMLElement;
-}
-
-export function createFeedbackView(
-  report: string,
-  titleId: string,
-  messageId: string,
-): FeedbackView {
+export function createFeedbackView(titleId: string, messageId: string): FeedbackView {
   const layer = el('div', 'ui ui-feedback-layer');
   const element = el('section', 'ui-screen ui-overlay ui-feedback');
   element.setAttribute('role', 'dialog');
@@ -67,26 +61,17 @@ export function createFeedbackView(
 
   const type = typeField(titleId);
   const message = messageField(messageId);
-  const discord = discordLink();
-  const { attach, context } = contextPanel(report);
-  const send = button('ui-button ui-button--primary', t('Send on GitHub'));
+  const discord = discordPill();
+  const notice = failureNotice();
+  const send = button('ui-button ui-button--primary', t('Send'));
   const form = formPage(titleId, {
+    discord,
     type: type.field,
     message: message.field,
-    notice: publicNotice(),
-    discord,
-    attach: attach.button,
-    context,
+    notice,
     send,
   });
-  const truncatedNote = el(
-    'p',
-    'ui-feedback__text ui-feedback__text--warn',
-    t(
-      'Your message was too long for the link, so its end was cut. Copy it whole to paste it on GitHub.',
-    ),
-  );
-  const sent = sentPage(truncatedNote);
+  const sent = sentPage();
 
   const body = el('div', 'ui-feedback__body');
   body.append(form.element, sent.element);
@@ -100,20 +85,16 @@ export function createFeedbackView(
     messageField: message.field,
     textarea: message.textarea,
     send,
-    truncatedNote,
+    notice,
     paintType(next) {
       for (const chip of type.chips) {
         chip.node.setAttribute('aria-checked', String(chip.type === next));
       }
     },
-    paintAttached(on) {
-      attach.set(on);
-      context.toggleAttribute('data-detached', !on);
-    },
     paintCount() {
       setText(
         message.counter,
-        `${formatNumber(message.textarea.value.length)} / ${formatNumber(MAX_MESSAGE_LENGTH)}`,
+        `${formatNumber(message.textarea.value.length)} / ${formatNumber(MAX_FEEDBACK_MESSAGE)}`,
       );
     },
   };
@@ -143,7 +124,7 @@ function typeField(titleId: string): TypeField {
   const group = el('div', 'ui-chips');
   group.setAttribute('role', 'radiogroup');
   group.setAttribute('aria-labelledby', label.id);
-  const chips = FEEDBACK_TYPES.map((option) => {
+  const chips = feedbackTypeOptions().map((option) => {
     const node = button('ui-chip', option.label);
     node.setAttribute('role', 'radio');
     return { type: option.id, node };
@@ -162,123 +143,96 @@ function messageField(messageId: string): MessageField {
   head.append(label, counter);
   const textarea = el('textarea', 'ui-field__input');
   textarea.id = messageId;
-  textarea.maxLength = MAX_MESSAGE_LENGTH;
+  textarea.maxLength = MAX_FEEDBACK_MESSAGE;
   textarea.rows = 6;
   textarea.placeholder = t('What you lived, what you expected, what you would change.');
   field.append(head, textarea);
   return { field, textarea, counter };
 }
 
-function publicNotice(): HTMLElement {
-  const notice = el('p', 'ui-feedback__public');
-  notice.append(
-    icon('ui-feedback__public-icon', EYE),
-    el('span', '', t('Your feedback will be public on GitHub. Don’t put anything personal in it.')),
-  );
-  return notice;
-}
-
-function discordLink(): HTMLButtonElement {
+function discordPill(): HTMLButtonElement {
   const discord = button('ui-feedback__discord', '');
   discord.append(
-    el('span', '', t('Not on GitHub?')),
-    el('span', 'ui-feedback__discord-link', t('Drop us a line on Discord')),
+    icon('ui-feedback__discord-icon', DISCORD),
+    el('span', '', t('Chat with us on Discord')),
   );
   return discord;
 }
 
-function contextPanel(report: string): ContextPanel {
-  const attach = createToggle(
-    t('Attach the context'),
-    t('To replay your game exactly'),
-    t('On'),
-    t('Off'),
-  );
-  attach.button.tabIndex = -1;
-  const context = el('pre', 'ui-feedback__context', report);
-  context.setAttribute('aria-label', t('Game context'));
-  // The report is read by developers, in English, whatever the language of the game.
-  context.dir = 'ltr';
-  return { attach, context };
+function failureNotice(): FailureNotice {
+  const element = el('div', 'ui-feedback__notice');
+  const text = el('p', 'ui-feedback__notice-text');
+  text.setAttribute('role', 'status');
+  const copy = button('ui-button ui-feedback__copy', t('Copy'));
+  const words = el('div', 'ui-feedback__notice-words');
+  words.append(el('p', 'ui-feedback__notice-title', t('It didn’t go through.')), text);
+  element.append(icon('ui-feedback__notice-icon', WARNING), words, copy);
+  element.hidden = true;
+  copy.hidden = true;
+  return { element, text, copy };
 }
 
 function formPage(
   titleId: string,
   parts: {
+    discord: HTMLButtonElement;
     type: HTMLElement;
     message: HTMLElement;
-    notice: HTMLElement;
-    discord: HTMLButtonElement;
-    attach: HTMLButtonElement;
-    context: HTMLElement;
+    notice: FailureNotice;
     send: HTMLButtonElement;
   },
 ): Page {
-  const main = el('div', 'ui-feedback__column');
-  main.append(parts.type, parts.message, parts.notice, parts.discord);
-  const side = el('div', 'ui-feedback__column');
-  side.append(parts.attach, parts.context);
-  const grid = el('div', 'ui-feedback__grid');
-  grid.append(main, side);
-
-  const copy = button('ui-button ui-feedback__secondary', t('Copy'));
-  const cancel = button('ui-button ui-feedback__secondary', t('Close'));
+  const cancel = button('ui-button ui-feedback__close', t('Close'));
   const actions = el('div', 'ui-feedback__actions');
-  actions.append(parts.send, copy, cancel);
+  actions.append(parts.send, cancel);
 
   const title = el('h2', 'ui-heading', t('Tell us about your night'));
   title.id = titleId;
   const header = el('header', 'ui-feedback__header');
   header.append(el('p', 'ui-kicker', t('Your feedback')), title);
 
+  const column = el('div', 'ui-feedback__column');
   const page: Page = {
-    element: el('div', 'ui-feedback__view'),
-    items: ['type', 'message', 'discord', 'context', 'send', 'copy', 'close'],
+    element: el('div', 'ui-feedback__view ui-feedback__form'),
+    items: ['discord', 'type', 'message', 'copy', 'send', 'close'],
     nodes: new Map<FormItem, HTMLElement>([
+      ['discord', parts.discord],
       ['type', parts.type],
       ['message', parts.message],
-      ['discord', parts.discord],
-      ['context', parts.attach],
+      ['copy', parts.notice.copy],
       ['send', parts.send],
-      ['copy', copy],
       ['close', cancel],
     ]),
     status: statusLine(),
     hint: el('p', 'ui-hint'),
   };
-  page.element.append(header, grid, page.status, actions, page.hint);
+  column.append(
+    parts.discord,
+    parts.type,
+    parts.message,
+    parts.notice.element,
+    page.status,
+    actions,
+  );
+  page.element.append(header, column, page.hint);
   return page;
 }
 
-function sentPage(truncatedNote: HTMLElement): Page {
+function sentPage(): Page {
   const close = button('ui-button ui-button--primary', t('Close'));
-  const copy = button('ui-button ui-feedback__secondary', t('Copy'));
   const actions = el('div', 'ui-feedback__actions');
-  actions.append(close, copy);
+  actions.append(close);
   const page: Page = {
     element: el('div', 'ui-feedback__view ui-feedback__sent'),
-    items: ['close', 'copy'],
-    nodes: new Map<FormItem, HTMLElement>([
-      ['close', close],
-      ['copy', copy],
-    ]),
+    items: ['close'],
+    nodes: new Map<FormItem, HTMLElement>([['close', close]]),
     status: statusLine(),
     hint: el('p', 'ui-hint'),
   };
   page.element.append(
     icon('ui-feedback__emblem', SENT),
-    el('h2', 'ui-heading', t('The GitHub form is open')),
-    el(
-      'p',
-      'ui-feedback__text',
-      t('Read your feedback over in the new tab, then post it. You need a GitHub account.'),
-    ),
-    truncatedNote,
-    el(
-      'p',
-      'ui-feedback__text',
-      t('No GitHub account? Copy your feedback to send it another way.'),
-    ),
+    el('h2', 'ui-heading', t('Thanks, it’s sent')),
+    el('p', 'ui-feedback__text', t('We read every one.')),
     page.status,
     actions,
     page.hint,

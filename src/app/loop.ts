@@ -8,10 +8,11 @@ export interface LoopOptions {
 
 export interface LoopCallbacks {
   // Reads the frame's input, before its steps: an exception here stops the loop like one in a step.
-  begin(timeMs: number): void;
+  begin(): void;
   // False: nothing to run yet (a guest waiting for the host). The loop stops stepping this frame and holds the interpolation.
   step(): false | undefined;
-  render(alpha: number): void;
+  // `timeMs`: the animation frame's timestamp.
+  render(alpha: number, timeMs: number): void;
   // The exception that stops the loop, told before it surfaces.
   crashed(error: unknown): void;
 }
@@ -77,7 +78,7 @@ export function createFixedStepLoop(options: LoopOptions, callbacks: LoopCallbac
     handle = undefined;
     const frameSession = session;
     try {
-      callbacks.begin(timeMs);
+      callbacks.begin();
       if (session === frameSession) {
         advance(timeMs, frameSession);
       }
@@ -115,7 +116,7 @@ export function createFixedStepLoop(options: LoopOptions, callbacks: LoopCallbac
       accumulatorMs -= tickMs;
       ticks += 1;
     }
-    callbacks.render(waiting ? 1 : accumulatorMs / tickMs);
+    callbacks.render(waiting ? 1 : accumulatorMs / tickMs, timeMs);
   }
 
   return {

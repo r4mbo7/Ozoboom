@@ -6,10 +6,9 @@ import { copyText, onPointerClick, setText } from '../ui/dom';
 import { openDiscord } from '../ui/discord';
 import { createMenuInput } from '../ui/navigation';
 import type { Prompts } from '../ui/prompts';
-import { checkDraft } from './draft';
+import { checkDraft, clipboardText } from './draft';
 import { createFormCursor } from './form-cursor';
 import { type FeedbackView, type Page, createFeedbackView, paintHint, say } from './form-view';
-import { clipboardText } from './github';
 import { type FormItem, navigateForm, shiftType, stepWhileTyping } from './navigation';
 import type { DraftInProgress, FeedbackTransport, FeedbackType } from './types';
 
@@ -34,13 +33,11 @@ export function openFeedback(
 ): FeedbackDialog {
   dialogs += 1;
   const view = createFeedbackView(
-    report,
     `ui-feedback-title-${String(dialogs)}`,
     `ui-feedback-message-${String(dialogs)}`,
   );
   const { form, sent, textarea } = view;
   let type: FeedbackType | null = null;
-  let attached = true;
   let busy = false;
   let closed = false;
   let device = options.device;
@@ -65,22 +62,30 @@ export function openFeedback(
     view.paintType(next);
   }
 
-  function setAttached(next: boolean): void {
-    attached = next;
-    view.paintAttached(next);
+  function draft(): DraftInProgress {
+    return { type, message: textarea.value, context: report };
   }
 
-  function draft(): DraftInProgress {
-    return { type, message: textarea.value, context: attached ? report : null };
+  function showFailure(): void {
+    view.notice.element.hidden = false;
+    view.notice.copy.hidden = false;
+    setText(view.notice.text, t('Your text is kept. Try again, or copy it so you don’t lose it.'));
+  }
+
+  function hideNotice(): void {
+    view.notice.element.hidden = true;
+    view.notice.copy.hidden = true;
   }
 
   async function submit(): Promise<void> {
     const check = checkDraft(draft());
+    hideNotice();
     if (!check.ready) {
       say(form, missingText(check.missing), 'warn');
       selectOnForm(check.missing, true);
       return;
     }
+    say(form, '', 'ok');
     busy = true;
     view.send.disabled = true;
     try {
@@ -88,18 +93,11 @@ export function openFeedback(
       if (closed) {
         return;
       }
-      if (outcome.status === 'opened') {
-        view.truncatedNote.hidden = !outcome.truncated;
+      if (outcome.status === 'sent') {
         show(sent);
       } else {
         setText(view.send, t('Try again'));
-        say(
-          form,
-          t(
-            'Your browser blocked the new tab. Try again, or copy your feedback so you don’t lose it.',
-          ),
-          'warn',
-        );
+        showFailure();
       }
     } finally {
       busy = false;
@@ -107,14 +105,12 @@ export function openFeedback(
     }
   }
 
-  async function copyDraft(target: Page): Promise<void> {
+  async function copyDraft(): Promise<void> {
     if (await copyText(navigator.clipboard, clipboardText(draft()))) {
-      say(target, t('Copied to the clipboard.'), 'ok');
-    } else if (target === form) {
-      textarea.select();
-      say(form, t('Can’t copy here. Your text is selected: copy it by hand.'), 'warn');
+      setText(view.notice.text, t('Copied to the clipboard.'));
     } else {
-      say(sent, t('Can’t copy here. Your feedback stays in the GitHub tab.'), 'warn');
+      textarea.select();
+      setText(view.notice.text, t('Can’t copy here. Your text is selected: copy it by hand.'));
     }
   }
 
@@ -129,14 +125,11 @@ export function openFeedback(
       case 'discord':
         openDiscord();
         break;
-      case 'context':
-        setAttached(!attached);
-        break;
       case 'send':
         void submit();
         break;
       case 'copy':
-        void copyDraft(cursor.page);
+        void copyDraft();
         break;
       case 'close':
         close();
@@ -161,10 +154,9 @@ export function openFeedback(
   }
 
   setType(null);
-  setAttached(true);
   view.paintCount();
   paintHint(form, options.prompts.for(device));
-  cursor.select(form, 0);
+  cursor.select(form, form.items.indexOf('type'));
   root.append(view.layer);
 
   return {
@@ -189,7 +181,10 @@ export function openFeedback(
           return;
         }
       }
-      const step = navigateForm(cursor.page.items, cursor.index, edges);
+      const page = cursor.page;
+      const visible = reachable(page);
+      const at = Math.max(0, visible.indexOf(page.items[cursor.index] ?? 'type'));
+      const step = navigateForm(visible, at, edges);
       if (step.back) {
         close();
         return;
@@ -197,15 +192,20 @@ export function openFeedback(
       if (step.typeShift !== 0) {
         setType(shiftType(type, step.typeShift));
       }
-      if (step.index !== cursor.index) {
-        cursor.select(cursor.page, step.index, true);
+      const target = visible[step.index];
+      if (step.index !== at && target !== undefined) {
+        cursor.select(page, page.items.indexOf(target), true);
       }
       if (step.confirmed) {
-        activate(cursor.page.items[cursor.index]);
+        activate(target);
       }
     },
     close,
   };
+}
+
+function reachable(page: Page): FormItem[] {
+  return page.items.filter((item) => page.nodes.get(item)?.hidden !== true);
 }
 
 function missingText(missing: 'type' | 'message'): string {
@@ -234,7 +234,9 @@ function wireMessage(
     } else if (event.key === 'Tab') {
       event.preventDefault();
       view.textarea.blur();
-      selectOnForm(event.shiftKey ? 'type' : 'context', true);
+      const items = reachable(view.form);
+      const next = items[items.indexOf('message') + 1] ?? 'send';
+      selectOnForm(event.shiftKey ? 'type' : next, true);
     }
   });
 }

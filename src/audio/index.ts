@@ -16,6 +16,7 @@ import { reachesLine } from './held-bar';
 import { createMusic, type Music } from './music';
 import { musicHits } from './music-hits';
 import { loadSamples, type SampleBank } from './samples';
+import type { SoundFiles } from './sound-file';
 import {
   createSfx,
   specialTakes,
@@ -41,6 +42,9 @@ export interface AudioEngineOptions {
   readonly createContext?: () => BaseAudioContext;
   // A film's four-channel context: music and effects on two stereo pairs (createMasterChain).
   readonly stems?: boolean;
+  // The artists' files the engine plays (ADR 0022). Absent means those placed with `pnpm sounds`; a
+  // bench that measures the synth passes {}, so a file placed on its track does not silence it.
+  readonly sounds?: SoundFiles;
   readonly onKickScheduled?: (tick: number, time: number) => void;
   // The offline bench drives it from the audio clock.
   readonly repeat?: (callback: () => void) => () => void;
@@ -99,12 +103,12 @@ export function heardNow(context: BaseAudioContext): number | null {
   return context.currentTime > OUTPUT_CLOCK_GRACE_SECONDS ? context.currentTime : null;
 }
 
-function placedSamples(context: BaseAudioContext): SampleBank {
-  return loadSamples(context, FULL_SOUNDS.samples ?? {}, FULL_SYNTH_LUFS);
+function placedSamples(sounds: SoundFiles, context: BaseAudioContext): SampleBank {
+  return loadSamples(context, sounds.samples ?? {}, FULL_SYNTH_LUFS);
 }
 
-function placedEntries(context: BaseAudioContext): EntrySounds {
-  return loadEntrySounds(context, FULL_SOUNDS.music ?? {}, FULL_SOUNDS.silent);
+function placedEntries(sounds: SoundFiles, context: BaseAudioContext): EntrySounds {
+  return loadEntrySounds(context, sounds.music ?? {}, sounds.silent);
 }
 
 function isRealtimeStalled(context: BaseAudioContext): boolean {
@@ -115,8 +119,9 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
   const breakBars = options.breakBars ?? (() => DEFAULT_BREAK_BARS);
   const trapEffectOf = options.trapEffectOf ?? ((kind: string) => kind);
   const repeat = options.repeat ?? everyPump;
+  const sounds = options.sounds ?? FULL_SOUNDS;
   // Every track that enters plays in the key its artist set, if any (ADR 0026).
-  const keyed = (value: MusicTrack): MusicTrack => keyedTrack(value, FULL_SOUNDS.keys);
+  const keyed = (value: MusicTrack): MusicTrack => keyedTrack(value, sounds.keys);
   const { trackFor } = options;
   let track = keyed(options.track ?? SOIREE_OUVERTURE);
   let running: Running | null = null;
@@ -269,7 +274,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
       levels,
       stems: options.stems === true,
     });
-    const samples = (options.samples ?? placedSamples)(context);
+    const samples = options.samples?.(context) ?? placedSamples(sounds, context);
     const sfx = createSfx(master.sfx, trapEffectOf, options.sfxLookups, track, samples);
     sfx.setHitSound(hitSound);
     const opened: Running = {
@@ -283,18 +288,18 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
           setOf: options.setOf,
           onKickScheduled: options.onKickScheduled,
           loops: {
-            files: FULL_SOUNDS.music ?? {},
-            silent: FULL_SOUNDS.silent,
+            files: sounds.music ?? {},
+            silent: sounds.silent,
             heartbeatLufs: FULL_SYNTH_LUFS.heartbeat,
           },
-          hits: musicHits(samples, FULL_SOUNDS.silent),
-          dangers: FULL_SOUNDS.dangers,
+          hits: musicHits(samples, sounds.silent),
+          dangers: sounds.dangers,
         },
         trackFor === undefined ? undefined : (set) => keyed(trackFor(set)),
       ),
       sfx,
       samples,
-      entries: (options.entries ?? placedEntries)(context),
+      entries: options.entries?.(context) ?? placedEntries(sounds, context),
       ambience: createAmbience(master.music),
       menus:
         options.menuTrack === undefined
