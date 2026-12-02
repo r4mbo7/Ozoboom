@@ -1,4 +1,4 @@
-import type { Renderer as PixiRenderer, WebGLOptions } from 'pixi.js';
+import type { Renderer as PixiRenderer } from 'pixi.js';
 import type { ClassDefinition, SkillDefinition } from '../data/types';
 import { paletteAt } from '../shared/palette';
 import { TICKS_PER_BEAT, TICK_MS } from '../shared/tempo';
@@ -6,6 +6,7 @@ import { checkDrawings } from './drawings';
 import { MENU_FPS, createFramePace } from './frame-pace';
 import { holdRenderer, rebuildInstructions } from './held-renderer';
 import { paintPortraitDisc } from './portrait-canvas';
+import { createPortraitRenderer } from './portrait-renderer';
 import {
   PORTRAIT_NIGHT,
   PORTRAIT_PIXELS,
@@ -16,7 +17,6 @@ import {
 import { standing } from './portrait-state';
 import { classTokens } from './palette';
 import { type Textures, createTextures } from './textures';
-import { createWebGLRenderer } from './webgl';
 
 export type PortraitClass = Pick<ClassDefinition, 'id' | 'radius'> & {
   readonly skill: Pick<SkillDefinition, 'effect'>;
@@ -33,6 +33,8 @@ export interface Portraits {
   readonly create: () => Portrait;
   // A class still, filling a canvas its page sizes: the Programme's portraits.
   readonly paint: (canvas: HTMLCanvasElement, classId: string) => void;
+  // A game started, perhaps from a page with no portrait to hide.
+  readonly gameStarted: () => void;
 }
 
 const FINER = 4;
@@ -40,15 +42,6 @@ const FINER = 4;
 const RELEASE_MS = 10_000;
 // Half a beat after the first beat the scene plays: a look that keys on its beat has had one.
 const STILL_TICK = (3 * TICKS_PER_BEAT) / 2;
-const RENDERER: Partial<WebGLOptions> = {
-  width: PORTRAIT_PIXELS,
-  height: PORTRAIT_PIXELS,
-  resolution: 1,
-  antialias: true,
-  backgroundAlpha: 0,
-  preserveDrawingBuffer: true,
-  skipExtensionImports: true,
-};
 
 interface View extends Scene {
   readonly canvas: HTMLCanvasElement;
@@ -57,9 +50,14 @@ interface View extends Scene {
 
 // One hidden WebGL renderer draws every portrait in turn; nothing runs while none is on screen.
 // The renderer holds a WebGL context, which a phone has few of: it is made when a portrait shows,
-// and let go once none has shown for a while, so that a game holds the game's context alone.
+// and let go once none has shown for a while, or at once when a game starts, which then holds
+// its own context alone.
 // Until it draws, or when the browser refuses it, a portrait shows its class's lit disc.
-export function createPortraits(classes: readonly PortraitClass[], calm: () => boolean): Portraits {
+export function createPortraits(
+  classes: readonly PortraitClass[],
+  calm: () => boolean,
+  inGame: () => boolean,
+): Portraits {
   const definitions = new Map(classes.map((definition) => [definition.id, definition]));
   const tokens = classTokens(classes);
   const skillEffects = new Map(
@@ -104,7 +102,7 @@ export function createPortraits(classes: readonly PortraitClass[], calm: () => b
   const pace = createFramePace();
   let rendererRank = 0;
   // A refused context leaves the discs on, and is asked for again the next time portraits show.
-  const held = holdRenderer(() => createWebGLRenderer(RENDERER), {
+  const held = holdRenderer(createPortraitRenderer, {
     releaseAfterMs: RELEASE_MS,
     onReady() {
       rendererRank += 1;
@@ -132,7 +130,11 @@ export function createPortraits(classes: readonly PortraitClass[], calm: () => b
 
   function wake(): void {
     if (!anyVisible()) {
-      held.idle();
+      if (inGame()) {
+        held.release();
+      } else {
+        held.idle();
+      }
       return;
     }
     held.want();
@@ -284,6 +286,12 @@ export function createPortraits(classes: readonly PortraitClass[], calm: () => b
       waiting.delete(canvas);
       paintStill(canvas, classId, renderer);
       wake();
+    },
+    // Portraits still on screen go when the observer reports them hidden.
+    gameStarted() {
+      if (!anyVisible()) {
+        held.release();
+      }
     },
   };
 }

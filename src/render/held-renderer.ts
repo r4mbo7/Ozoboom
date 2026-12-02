@@ -10,6 +10,8 @@ export interface HeldRenderer<R> {
   want(): void;
   // Lets the renderer go after `releaseAfterMs`, unless it is wanted again before.
   idle(): void;
+  // Lets the renderer go at once; one still being made goes once made, unless wanted again before.
+  release(): void;
 }
 
 export interface HeldRendererHooks {
@@ -24,10 +26,18 @@ export function holdRenderer<R extends { destroy(): void }>(
 ): HeldRenderer<R> {
   let current: R | null = null;
   let making: Promise<void> | null = null;
+  let wanted = false;
   let releaseTimer: ReturnType<typeof setTimeout> | null = null;
 
-  function release(): void {
-    releaseTimer = null;
+  function cancelRelease(): void {
+    if (releaseTimer !== null) {
+      clearTimeout(releaseTimer);
+      releaseTimer = null;
+    }
+  }
+
+  function letGo(): void {
+    cancelRelease();
     current?.destroy();
     current = null;
   }
@@ -37,16 +47,18 @@ export function holdRenderer<R extends { destroy(): void }>(
       return current;
     },
     want() {
-      if (releaseTimer !== null) {
-        clearTimeout(releaseTimer);
-        releaseTimer = null;
-      }
+      cancelRelease();
+      wanted = true;
       if (current !== null) {
         return;
       }
       making ??= create().then(
         (made) => {
           making = null;
+          if (!wanted) {
+            made.destroy();
+            return;
+          }
           current = made;
           hooks.onReady();
         },
@@ -59,7 +71,11 @@ export function holdRenderer<R extends { destroy(): void }>(
       );
     },
     idle() {
-      releaseTimer ??= setTimeout(release, hooks.releaseAfterMs);
+      releaseTimer ??= setTimeout(letGo, hooks.releaseAfterMs);
+    },
+    release() {
+      wanted = false;
+      letGo();
     },
   };
 }

@@ -95,7 +95,7 @@ function modeOptions(search: string, content: GameContent): Omit<DevOptions, 're
   if (mode === 'sunrise') {
     return {
       mode,
-      speed: 1,
+      speed: params.has('fast') ? FAST_SPEED : 1,
       players: 1,
       content,
       light: false,
@@ -110,7 +110,7 @@ function modeOptions(search: string, content: GameContent): Omit<DevOptions, 're
   if (mode === 'fast') {
     return {
       mode,
-      speed: FAST_SPEED,
+      speed: readSpeed(params),
       players: 1,
       content: fastContent(content),
       light: !params.has('crisp'),
@@ -209,13 +209,32 @@ function readEntry(params: URLSearchParams, tier: number, segment: SetSegment): 
   return true;
 }
 
+function oneToHundred(asked: string): number | null {
+  const whole = Number(asked);
+  return /^\d+$/.test(asked) && whole >= 1 && whole <= 100 ? whole : null;
+}
+
+function readSpeed(params: URLSearchParams): number {
+  const asked = params.get('speed');
+  if (asked === null) {
+    return FAST_SPEED;
+  }
+  const speed = oneToHundred(asked);
+  if (speed === null) {
+    throw new DevUrlError(
+      `Unknown speed "${asked}" for &speed in ?dev=fast, write a whole number from 1 to 100`,
+    );
+  }
+  return speed;
+}
+
 function readStageVolume(params: URLSearchParams): number | null {
   const asked = params.get('stageVolume');
   if (asked === null) {
     return null;
   }
-  const percent = Number(asked);
-  if (!/^\d+$/.test(asked) || percent < 1 || percent > 100) {
+  const percent = oneToHundred(asked);
+  if (percent === null) {
     throw new DevUrlError(
       `Unknown stage volume "${asked}" for &stageVolume in ?dev=moment, write a whole percent from 1 to 100`,
     );

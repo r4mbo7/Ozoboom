@@ -262,7 +262,11 @@ export async function startGame(
   const weaponScenes = createWeaponScenes(content, renderer);
   const settings = createSettings(browserStorage, prefs, applySound);
   const dialogs = createDialogs(navigatorGamepads);
-  const portraits = createPortraits(content.classes, () => prefs.calmMode);
+  const portraits = createPortraits(
+    content.classes,
+    () => prefs.calmMode,
+    () => screen === 'game',
+  );
   const latestRelease = FULL_RELEASES[0]?.version;
   let boardReads = 0;
   const readBoard = FULL_BOARD.read;
@@ -729,6 +733,7 @@ export async function startGame(
     fade.lift();
     const tutorial = state.setId === TUTORIAL.id;
     ui.showGame(tutorial ? 'tutorial' : kind);
+    portraits.gameStarted();
     applySound();
     const opensOnEntry =
       replay === undefined && (dev.mode === null || dev.moment?.entry === true) && !tutorial;
