@@ -13,6 +13,7 @@ import { type Menu, createMenu } from './menu';
 import type { Prompts } from './prompts';
 import type { MenuHeard } from '../shared/menu-score';
 import { TITLE_AT_REST, type TitleLight, heardFrom, titleLightOf } from './title-light';
+import { MOON_AT_REST, type MoonState, createMoonClock } from './title-moon';
 import {
   createAutoAimToggle,
   createAutoFireToggle,
@@ -111,6 +112,8 @@ export interface TitleScreen {
   setVisits(count: number): void;
   setChangelogNews(news: boolean): void;
   setLeaderboard(board: Leaderboard): void;
+  // The title shows again: the moon starts her course over.
+  arrive(): void;
   // What the menus play as it is heard, null when nothing; calm or null stills the title.
   follow(heard: MenuHeard | null, calm: boolean): void;
 }
@@ -160,9 +163,13 @@ const MOON_RIM =
   'C44 2 33 5 25 4C27 8 34 10 33 15L24 19C33 21 34 26 29 30C24 33 19 34 20 39C21 46 30 49 33 55' +
   'C36 64 48 74 62 78A100 100 0 1 1 42 -91Z';
 
+const DECORATIVE = 'aria-hidden="true" focusable="false"';
+const MOON_BOX = `viewBox="-300 -300 600 600" ${DECORATIVE}`;
+
 const MOON =
-  '<div class="ui-title__moonlit"><svg class="ui-title__moon" ' +
-  'viewBox="-300 -300 600 600" aria-hidden="true" focusable="false"><defs>' +
+  '<div class="ui-title__moonlit ui-title__moon-course">' +
+  '<div class="ui-title__moon-box ui-title__moon-course">' +
+  `<svg class="ui-title__moon-halo ui-title__swell" ${MOON_BOX}><defs>` +
   '<radialGradient id="ui-title-moon-halo"><stop class="ui-title__moon-glow" offset="0"/>' +
   '<stop class="ui-title__moon-glow" offset="1" stop-opacity="0"/></radialGradient>' +
   '<radialGradient id="ui-title-moon-gold"><stop class="ui-title__gold" offset="0"/>' +
@@ -176,10 +183,14 @@ const MOON =
   '<clipPath id="ui-title-moon-face"><use href="#ui-title-moon-rim"/></clipPath>' +
   '<clipPath id="ui-title-moon-eye"><path d="M-25 -27Q-8 -40 9 -27Q-8 -19 -25 -27Z"/></clipPath>' +
   '</defs>' +
-  '<circle class="ui-title__moon-halo" r="280" fill="url(#ui-title-moon-halo)"/>' +
-  '<circle class="ui-title__moon-aura" cx="-30" r="140" fill="url(#ui-title-moon-gold)"/>' +
-  '<use href="#ui-title-moon-rim" fill="url(#ui-title-moon-fill)"/>' +
-  '<use class="ui-title__moon-dawn" href="#ui-title-moon-rim"/>' +
+  '<circle r="280" fill="url(#ui-title-moon-halo)"/></svg>' +
+  `<svg class="ui-title__moon-aura ui-title__swell" ${MOON_BOX}>` +
+  '<circle cx="-30" r="140" fill="url(#ui-title-moon-gold)"/></svg>' +
+  `<svg ${MOON_BOX}>` +
+  '<use href="#ui-title-moon-rim" fill="url(#ui-title-moon-fill)"/></svg>' +
+  `<svg class="ui-title__moon-dawn ui-title__moon-course" ${MOON_BOX}>` +
+  '<use href="#ui-title-moon-rim"/></svg>' +
+  `<svg ${MOON_BOX}>` +
   '<g clip-path="url(#ui-title-moon-face)">' +
   '<circle cx="-2" cy="8" r="32" fill="url(#ui-title-moon-blush)"/>' +
   '<circle class="ui-title__moon-lips" cx="27" cy="20" r="12" fill="url(#ui-title-moon-blush)"/></g>' +
@@ -193,7 +204,7 @@ const MOON =
   '<path d="M-23 -34Q-8 -43 8 -33" stroke-width="2.6" opacity="0.55"/>' +
   '<path d="M-30 -40C-20 -52 2 -52 13 -43"/>' +
   '<path d="M27 -5Q31 0 36 -1M24 19Q17 20 13 17" stroke-width="3.2"/></g>' +
-  '<use class="ui-title__moon-rim" href="#ui-title-moon-rim"/></svg></div>';
+  '<use class="ui-title__moon-rim" href="#ui-title-moon-rim"/></svg></div></div>';
 
 // Her reflection, broken twice like the sun's, centred under the lit side of the crescent.
 const MOON_RIPPLES = [
@@ -203,10 +214,15 @@ const MOON_RIPPLES = [
   { depth: 103, reach: 35 },
 ];
 
+const GLINT_VIEW_WIDTH = 390;
+const GLINT_BOX = `viewBox="-230 0 ${String(GLINT_VIEW_WIDTH)} 160" ${DECORATIVE}`;
+
 const MOON_GLINT =
-  '<div class="ui-title__moonlake"><svg class="ui-title__moon-glint" viewBox="-230 0 390 160" ' +
-  'aria-hidden="true" focusable="false"><circle cx="0" cy="31" r="120" ' +
-  'fill="url(#ui-title-moon-halo)" stroke="none" opacity="0.15"/><g class="ui-title__moon-ripples">' +
+  '<div class="ui-title__moonlake ui-title__moon-course">' +
+  '<div class="ui-title__moon-glint ui-title__moon-course">' +
+  `<svg ${GLINT_BOX}><circle cx="0" cy="31" r="120" ` +
+  'fill="url(#ui-title-moon-halo)" stroke="none" opacity="0.15"/></svg>' +
+  `<svg class="ui-title__moon-ripples" ${GLINT_BOX}>` +
   MOON_RIPPLES.map(({ depth, reach }, index) => {
     const [gap, inner] = [reach * 0.32, reach * 0.18];
     const x = (offset: number) => (offset - 35).toFixed(0);
@@ -215,77 +231,85 @@ const MOON_GLINT =
       `H${x(-gap)}M${x(-inner)} ${String(depth)}H${x(inner)}M${x(gap)} ${String(depth)}H${x(reach)}"/>`
     );
   }).join('') +
-  '</g></svg></div>';
+  '</svg></div></div>';
+
+// Each part the light changes is an SVG of its own, which the browser composites: the light only
+// changes its opacity, and repaints nothing. Parts with different curves stay apart.
+const SKY_BOX = `viewBox="0 0 2000 1000" ${DECORATIVE}`;
+const LAKE_BOX = `viewBox="0 0 2000 300" ${DECORATIVE}`;
+const AT_SUN = `cx="${String(CENTRE)}" cy="${String(HORIZON)}"`;
+
+const NIGHT =
+  `<svg class="ui-title__night ui-title__veiled ui-title__swell" ${SKY_BOX} ` +
+  `preserveAspectRatio="xMidYMid slice">${STARS}</svg>`;
 
 // The glow stays low, not veiled behind the title: a veil would cut it into a band.
-const NIGHT =
-  '<svg class="ui-title__night ui-title__veiled" viewBox="0 0 2000 1000" ' +
-  'preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-  `<g class="ui-title__stars">${STARS}</g></svg>`;
-
 const GLOW =
-  '<svg class="ui-title__sun" viewBox="0 0 2000 1000" aria-hidden="true" focusable="false"><defs>' +
+  `<svg class="ui-title__sun ui-title__sun-glow ui-title__swell" ${SKY_BOX}><defs>` +
   '<radialGradient id="ui-title-glow"><stop class="ui-title__gold" offset="0" stop-opacity="0.3"/>' +
   '<stop class="ui-title__gold" offset="0.4" stop-opacity="0.08"/>' +
-  '<stop class="ui-title__gold" offset="1" stop-opacity="0"/></radialGradient>' +
+  '<stop class="ui-title__gold" offset="1" stop-opacity="0"/></radialGradient></defs>' +
+  `<ellipse ${AT_SUN} rx="1000" ry="190" fill="url(#ui-title-glow)"/></svg>` +
+  `<svg class="ui-title__sun ui-title__sun-dawn ui-title__swell" ${SKY_BOX}><defs>` +
   '<radialGradient id="ui-title-dawn"><stop class="ui-title__ember" offset="0" stop-opacity="0.4"/>' +
   '<stop class="ui-title__ember" offset="1" stop-opacity="0"/></radialGradient></defs>' +
-  `<ellipse class="ui-title__sun-glow" cx="${String(CENTRE)}" cy="${String(HORIZON)}" rx="1000" ` +
-  'ry="190" fill="url(#ui-title-glow)"/>' +
-  `<ellipse class="ui-title__sun-dawn" cx="${String(CENTRE)}" cy="${String(HORIZON)}" rx="520" ` +
-  'ry="100" fill="url(#ui-title-dawn)"/></svg>';
+  `<ellipse ${AT_SUN} rx="520" ry="100" fill="url(#ui-title-dawn)"/></svg>`;
+
+const SUN_LAYER = 'ui-title__sun ui-title__veiled';
 
 const SUN =
-  '<svg class="ui-title__sun ui-title__veiled" viewBox="0 0 2000 1000" aria-hidden="true" ' +
-  'focusable="false"><defs>' +
-  `<radialGradient id="ui-title-rays" cx="${String(CENTRE)}" cy="${String(HORIZON)}" ` +
+  `<svg class="${SUN_LAYER} ui-title__sun-rays ui-title__swell" ${SKY_BOX}><defs>` +
+  `<radialGradient id="ui-title-rays" ${AT_SUN} ` +
   `r="${String(DISC * RAY_FADE)}" gradientUnits="userSpaceOnUse">` +
   `<stop class="ui-title__gold" offset="${(1 / RAY_FADE).toFixed(3)}"/>` +
-  '<stop class="ui-title__gold" offset="1" stop-opacity="0"/></radialGradient>' +
+  '<stop class="ui-title__gold" offset="1" stop-opacity="0"/></radialGradient></defs>' +
+  '<path stroke="url(#ui-title-rays)" d="' +
+  Array.from({ length: RAYS }, (_, index) => {
+    const turn = ((index + 1) * Math.PI) / (RAYS + 1);
+    const reach = DISC * (index % 2 === 0 ? 2.7 : 1.8);
+    return `M${point(DISC + 16, turn)}L${point(reach, turn)}`;
+  }).join('') +
+  '"/></svg>' +
+  // A whole disc: the title shows its top half over the horizon, the credits see it rise.
+  `<svg class="${SUN_LAYER} ui-title__sun-disc ui-title__swell" ${SKY_BOX}><defs>` +
   `<linearGradient id="ui-title-disc" x1="0" x2="0" y1="${String(HORIZON - DISC)}" ` +
   `y2="${String(HORIZON + DISC)}" gradientUnits="userSpaceOnUse">` +
   '<stop class="ui-title__disc-stop" offset="0" style="--a: 0.12"/>' +
   '<stop class="ui-title__disc-stop" offset="0.275" style="--a: 0.2"/>' +
   '<stop class="ui-title__disc-stop ui-title__ember" offset="0.5" style="--a: 0.62"/>' +
   '<stop class="ui-title__disc-stop ui-title__ember" offset="1" style="--a: 0.62"/>' +
-  '</linearGradient>' +
-  '</defs><path class="ui-title__sun-rays" stroke="url(#ui-title-rays)" d="' +
-  Array.from({ length: RAYS }, (_, index) => {
-    const turn = ((index + 1) * Math.PI) / (RAYS + 1);
-    const reach = DISC * (index % 2 === 0 ? 2.7 : 1.8);
-    return `M${point(DISC + 16, turn)}L${point(reach, turn)}`;
-  }).join('') +
-  '"/>' +
-  // A whole disc: the title shows its top half over the horizon, the credits see it rise.
-  `<circle class="ui-title__sun-disc" fill="url(#ui-title-disc)" cx="${String(CENTRE)}" ` +
-  `cy="${String(HORIZON)}" r="${String(DISC)}"/>` +
-  `<circle class="ui-title__sun-ring" cx="${String(CENTRE)}" cy="${String(HORIZON)}" ` +
-  `r="${String(DISC + 9)}"/></svg>`;
+  '</linearGradient></defs>' +
+  `<circle fill="url(#ui-title-disc)" ${AT_SUN} r="${String(DISC)}"/></svg>` +
+  `<svg class="${SUN_LAYER} ui-title__sun-edge" ${SKY_BOX}>` +
+  `<circle ${AT_SUN} r="${String(DISC)}"/></svg>` +
+  `<svg class="${SUN_LAYER} ui-title__sun-ring ui-title__swell" ${SKY_BOX}>` +
+  `<circle ${AT_SUN} r="${String(DISC + 9)}"/></svg>`;
 
 const WATER =
-  '<svg class="ui-title__lake" viewBox="0 0 2000 300" aria-hidden="true" focusable="false"><defs>' +
+  `<svg class="ui-title__lake ui-title__lake-column ui-title__swell" ${LAKE_BOX}><defs>` +
   `<radialGradient id="ui-title-column" cx="${String(CENTRE)}" cy="0" r="420" ` +
   'gradientTransform="matrix(1 0 0 0.38 0 0)" gradientUnits="userSpaceOnUse">' +
   '<stop class="ui-title__ember" offset="0" stop-opacity="0.34"/>' +
-  '<stop class="ui-title__ember" offset="1" stop-opacity="0"/></radialGradient>' +
+  '<stop class="ui-title__ember" offset="1" stop-opacity="0"/></radialGradient></defs>' +
+  '<rect width="2000" height="300" fill="url(#ui-title-column)"/></svg>' +
+  `<svg class="ui-title__lake ui-title__horizon ui-title__swell" ${LAKE_BOX}><defs>` +
   '<linearGradient id="ui-title-horizon" x1="0" x2="2000" gradientUnits="userSpaceOnUse">' +
   '<stop class="ui-title__gold" offset="0.15" stop-opacity="0"/>' +
   '<stop class="ui-title__gold" offset="0.38"/><stop class="ui-title__gold" offset="0.62"/>' +
   '<stop class="ui-title__gold" offset="0.85" stop-opacity="0"/></linearGradient></defs>' +
-  '<rect class="ui-title__lake-column" width="2000" height="300" fill="url(#ui-title-column)"/>' +
-  '<path class="ui-title__horizon" stroke="url(#ui-title-horizon)" d="M0 1.5H2000"/>' +
-  '<g class="ui-title__reflections">' +
-  REFLECTIONS.map(({ depth, reach }, note) => {
+  '<path stroke="url(#ui-title-horizon)" d="M0 1.5H2000"/></svg>' +
+  REFLECTIONS.map(({ depth, reach }) => {
     // Each reflection breaks twice, as light does on ripples.
     const [outer, gap, inner] = [reach, reach * 0.3, reach * 0.22];
     const x = (offset: number) => (CENTRE + offset).toFixed(0);
     const y = String(depth);
     return (
-      `<path style="--lit: var(--r${String(note)})" d="M${x(-outer)} ${y}H${x(-gap)}` +
-      `M${x(-inner)} ${y}H${x(inner)}M${x(gap)} ${y}H${x(outer)}"/>`
+      `<svg class="ui-title__lake ui-title__reflection" ${LAKE_BOX} ` +
+      `style="transform-origin: 50% ${((depth / 300) * 100).toFixed(2)}%">` +
+      `<path d="M${x(-outer)} ${y}H${x(-gap)}M${x(-inner)} ${y}H${x(inner)}M${x(gap)} ${y}H${x(outer)}"/>` +
+      '</svg>'
     );
-  }).join('') +
-  '</g></svg>';
+  }).join('');
 
 // In the full game, the release number opens the notebook of what changed.
 function door(release: string, label: string): HTMLButtonElement {
@@ -295,7 +319,11 @@ function door(release: string, label: string): HTMLButtonElement {
   return button;
 }
 
-export function createTitle(prompts: Prompts, actions: TitleActions): TitleScreen {
+export function createTitle(
+  prompts: Prompts,
+  actions: TitleActions,
+  now: () => number,
+): TitleScreen {
   const element = el('section', 'ui-screen ui-title');
   element.setAttribute('aria-label', t('Title screen'));
 
@@ -310,27 +338,83 @@ export function createTitle(prompts: Prompts, actions: TitleActions): TitleScree
   const header = el('header', 'ui-title__header');
   const mark = el('div', 'ui-title__mark');
   const logo = el('h1', 'ui-title__logo', 'Ozoboom');
-  logo.dataset.text = 'Ozoboom';
+  const copy = (className: string) => {
+    const span = el('span', className);
+    span.dataset.text = logo.textContent;
+    span.setAttribute('aria-hidden', 'true');
+    return span;
+  };
+  const glow = copy('ui-title__logo-glow ui-title__swell');
+  const sheen = el('span', 'ui-title__logo-sheen');
+  sheen.setAttribute('aria-hidden', 'true');
+  const band = el('span', 'ui-title__logo-band');
+  const shine = copy('ui-title__logo-shine');
+  band.append(shine);
+  sheen.append(band);
+  logo.append(copy('ui-title__logo-halo'), glow, sheen);
   mark.append(logo);
   header.append(mark, el('p', 'ui-title__tagline', t('Defend the sound system until sunrise.')));
   const heading = el('h2', 'ui-title__view');
 
+  const swells = [
+    ...sky.querySelectorAll<SVGElement>('.ui-title__swell'),
+    ...water.querySelectorAll<SVGElement>('.ui-title__swell'),
+    glow,
+  ];
+  const reflections = [...water.querySelectorAll<SVGElement>('.ui-title__reflection')].map(
+    (layer, note) => ({ key: `lit${String(note)}`, layers: [layer] }),
+  );
+  const stops = [...sky.querySelectorAll<SVGElement>('.ui-title__disc-stop')];
+  let inCredits = false;
   const shown = new Map<string, string>();
-  const show = (light: TitleLight) => {
-    const values: [string, number][] = [
-      ['--swell', light.swell],
-      ['--sheen', light.sheen],
-      ...light.reflections.map((lit, note): [string, number] => [`--r${String(note)}`, lit]),
-    ];
-    for (const [name, value] of values) {
-      const text = value.toFixed(2);
-      if (shown.get(name) !== text) {
-        shown.set(name, text);
-        element.style.setProperty(name, text);
+  const write = (
+    key: string,
+    layers: readonly (HTMLElement | SVGElement)[],
+    name: string,
+    text: string,
+  ) => {
+    if (shown.get(key) !== text) {
+      shown.set(key, text);
+      for (const layer of layers) {
+        layer.style.setProperty(name, text);
       }
     }
   };
+  const sheens = [band, shine];
+  const show = (light: TitleLight) => {
+    write('swell', swells, '--swell', light.swell.toFixed(2));
+    write('sheen', sheens, '--sheen', light.sheen.toFixed(2));
+    reflections.forEach(({ key, layers }, note) => {
+      write(key, layers, '--title-lit', (light.reflections[note] ?? 0).toFixed(2));
+    });
+    if (inCredits) {
+      write('stops', stops, '--swell', light.swell.toFixed(2));
+    }
+  };
   show(TITLE_AT_REST);
+
+  // The moon moves on the title's drawn frames only, and only what changed: her course, her eye,
+  // and her reflection's sway while it shows.
+  const moonClock = createMoonClock(now);
+  const courses = [
+    ...sky.querySelectorAll<HTMLElement | SVGElement>('.ui-title__moon-course'),
+    ...water.querySelectorAll<HTMLElement | SVGElement>('.ui-title__moon-course'),
+  ];
+  const moonBoxes = [...sky.querySelectorAll<HTMLElement>('.ui-title__moon-box')];
+  const ripples = [...water.querySelectorAll<SVGElement>('.ui-title__moon-ripples')];
+  let shut = false;
+  const showMoon = (moon: MoonState) => {
+    write('moon', courses, '--moon-k', moon.course.toFixed(5));
+    if (moon.shut !== shut) {
+      shut = moon.shut;
+      for (const box of moonBoxes) {
+        box.toggleAttribute('data-shut', shut);
+      }
+    }
+    const sway = moon.glints ? `${((100 * moon.sway) / GLINT_VIEW_WIDTH).toFixed(3)}% 0` : '';
+    write('sway', ripples, 'translate', sway);
+  };
+  showMoon(MOON_AT_REST);
   let origin: number | null = null;
 
   const play = el('button', 'ui-button ui-button--primary', t('Play'));
@@ -704,6 +788,8 @@ export function createTitle(prompts: Prompts, actions: TitleActions): TitleScree
     const from = view;
     view = next;
     body.dataset.view = next;
+    inCredits = next === 'credits';
+    shown.delete('stops');
     header.hidden = next !== 'main';
     heading.hidden = next === 'main' || next === 'credits';
     discord.hidden = next !== 'main';
@@ -810,8 +896,13 @@ export function createTitle(prompts: Prompts, actions: TitleActions): TitleScree
       }
       menu.handle(edges);
     },
+    arrive() {
+      moonClock.arrive();
+      showMoon(MOON_AT_REST);
+    },
     follow(heard, still) {
       calmNow = still;
+      showMoon(moonClock.at(still));
       painter.paint(
         heard === null || view !== 'main' || languages.isOpen ? null : thanks.at(heard.beats),
         still,

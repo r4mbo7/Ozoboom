@@ -36,12 +36,6 @@ export function nearShown(entry: StageEntry | null | undefined, now: number): nu
     : smoothstep(clamp01((diveOf(entry, now) - NEAR_FROM) / (1 - NEAR_FROM)));
 }
 
-// How much of what only the game's view has, like the arena's edges, shows: none while the entry
-// flies, coming in over the landing's beat, all without an entry.
-export function edgesShown(entry: StageEntry | null | undefined, now: number): number {
-  return entry === undefined || entry === null ? 1 : clamp01((now - entry.landsAt) / entry.beatMs);
-}
-
 // The camera's roll about the screen's centre, which the dive takes back to none.
 export function entryRoll(entry: StageEntry, now: number): number {
   return ROLL_RADIANS * (1 - diveOf(entry, now));

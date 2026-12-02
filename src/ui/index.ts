@@ -269,6 +269,7 @@ export function createUi(
         showMenu('programme');
         programme.open();
       }),
+      () => performance.now(),
     );
 
     const classPicker = createClassPicker(
@@ -351,9 +352,13 @@ export function createUi(
   }
 
   function show(next: Screen): void {
+    const arrives = next === 'title' && shown.current() !== 'title';
     shown.show(next);
     if (next === 'title') {
       sun.fix('nuit');
+    }
+    if (arrives) {
+      screens.title.arrive();
     }
     reveal(screens, next);
   }

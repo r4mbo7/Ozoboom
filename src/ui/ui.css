@@ -623,6 +623,31 @@
   );
 }
 
+/* The light of the music is written on each layer that reads it, and goes no further: a value
+   inherited down the title would repaint every SVG under it. Each layer is composited, so a pulse
+   only changes its opacity or its transform. */
+@property --swell {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0.6;
+}
+
+@property --sheen {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --title-lit {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.ui-title__swell {
+  will-change: opacity;
+}
+
 svg.ui-title__sun,
 svg.ui-title__lake {
   position: absolute;
@@ -636,6 +661,8 @@ svg.ui-title__lake {
 svg.ui-title__night {
   position: absolute;
   inset: 0;
+  fill: var(--texte);
+  opacity: calc(0.6 - 0.25 * var(--swell));
 }
 
 svg.ui-title__sun {
@@ -654,26 +681,78 @@ svg.ui-title__lake {
 
 .ui-title__disc-stop {
   stop-color: var(--noyau);
-  stop-opacity: calc(var(--a) * (0.7 + 0.3 * var(--swell)));
+  stop-opacity: var(--a);
 }
 
 .ui-title__ember {
   stop-color: var(--tank);
 }
 
-.ui-title__stars {
-  fill: var(--texte);
-  opacity: calc(0.6 - 0.25 * var(--swell));
-}
-
 /* The moon sets once in the lake left of the logo, the night giving way to the sunrise: 30 s after
    the arrival on the title she comes down from above the screen, and takes 4 min to set. Opaque and
    unveiled, she hides the stars she passes; she never crosses the logo. Calm, she rests high in the
-   sky. */
+   sky.
+   The title writes her course, `--moon-k`, on its drawn frames (`title-moon.ts`), on each of the few
+   elements that follow it, never inherited: a value changing down the title on every frame of her
+   descent would repaint the whole sky. */
 @property --moon-k {
   syntax: '<number>';
-  inherits: true;
+  inherits: false;
   initial-value: 0;
+}
+
+@property --moon-e {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --moon-l0 {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --moon-l2 {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --moon-x {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --moon-y {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 5;
+}
+
+@property --moon-dawn {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --moon-near {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --moon-sunk {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --moon-wide {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
 }
 
 .ui-title__body {
@@ -689,6 +768,10 @@ svg.ui-title__lake {
     var(--moon-d0) + 0.7 * var(--title-em),
     50% - var(--moon-r) - 0.05 * var(--title-em)
   );
+  --moon-ink: color-mix(in srgb, var(--sol-clair) 85%, var(--texte));
+}
+
+.ui-title__moon-course {
   /* The course is the quadratic from her start, just above the screen, to 0.6 em under the horizon
      that crosses it at 80 %, whatever the height of the sky: the lake below can follow her without
      knowing it. */
@@ -704,14 +787,6 @@ svg.ui-title__lake {
   --moon-dawn: clamp(0, (2.3 - var(--moon-y)) / 2.5, 1);
   --moon-near: clamp(0, (2 - var(--moon-y)) / 1.9, 1);
   --moon-sunk: clamp(0, -2 * var(--moon-y), 1);
-  --moon-ink: color-mix(in srgb, var(--sol-clair) 85%, var(--texte));
-  animation: ui-title-moon 240s linear 30s forwards;
-}
-
-@keyframes ui-title-moon {
-  to {
-    --moon-k: 1;
-  }
 }
 
 /* She moves by transforms, by fractions of a pixel, where left and bottom would step her a whole
@@ -735,16 +810,24 @@ svg.ui-title__lake {
   transform: translateX(var(--moon-x));
 }
 
-svg.ui-title__moon {
+.ui-title__moon-box {
   position: absolute;
   left: 0;
   bottom: 0;
   width: calc(6 * var(--moon-r));
-  height: auto;
   aspect-ratio: 1;
   translate: -50% calc(50% - 1.1 / 6 * 100% * var(--moon-l0));
+  will-change: transform;
   /* Her halo shows at the top of the screen only once she starts down. */
   animation: ui-title-moon-rise 10s ease-out 30s backwards;
+}
+
+.ui-title__moon-box > svg,
+.ui-title__moon-glint > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 @keyframes ui-title-moon-rise {
@@ -760,7 +843,7 @@ svg.ui-title__moon {
   );
 }
 
-.calm > .ui svg.ui-title__moon {
+.calm > .ui .ui-title__moon-box {
   translate: -50% 50%;
 }
 
@@ -788,6 +871,7 @@ svg.ui-title__moon {
 .ui-title__moon-dawn {
   fill: color-mix(in srgb, var(--noyau) 55%, var(--tank));
   opacity: calc(0.28 * var(--moon-dawn) * var(--moon-dawn) * (3 - 2 * var(--moon-dawn)));
+  will-change: opacity;
 }
 
 .ui-title__moon-blush {
@@ -816,33 +900,13 @@ svg.ui-title__moon {
 }
 
 /* Her eye closes for a moment every 8 s. */
-.ui-title__moon-open {
-  animation: ui-title-moon-open 8s step-end infinite;
-}
-
-.ui-title__moon-shut {
+.ui-title__moon-shut,
+.ui-title__moon-box[data-shut] .ui-title__moon-open {
   opacity: 0;
-  animation: ui-title-moon-shut 8s step-end infinite;
 }
 
-@keyframes ui-title-moon-open {
-  70% {
-    opacity: 0;
-  }
-
-  72% {
-    opacity: 1;
-  }
-}
-
-@keyframes ui-title-moon-shut {
-  70% {
-    opacity: 1;
-  }
-
-  72% {
-    opacity: 0;
-  }
+.ui-title__moon-box[data-shut] .ui-title__moon-shut {
+  opacity: 1;
 }
 
 .ui-title__moon-rim {
@@ -853,13 +917,12 @@ svg.ui-title__moon {
 }
 
 /* Her reflection grows as she nears the lake, and narrows as she sinks under. */
-svg.ui-title__moon-glint {
+.ui-title__moon-glint {
   --moon-wide: calc(1 - var(--moon-sunk) * var(--moon-sunk));
   position: absolute;
   top: 0;
   left: calc(-0.35 * var(--moon-r));
   width: calc(3.9 * var(--moon-r));
-  height: auto;
   aspect-ratio: 390 / 160;
   translate: -50% 0;
   scale: calc(0.45 + 0.55 * var(--moon-wide)) 1;
@@ -870,20 +933,11 @@ svg.ui-title__moon-glint {
   stroke: color-mix(in srgb, var(--texte) 60%, var(--noyau));
   stroke-width: 4.6;
   stroke-linecap: round;
+  will-change: transform, opacity;
 }
 
 .ui-title__moon-ripples {
-  animation: ui-title-moon-sway 4s ease-in-out infinite alternate;
-}
-
-@keyframes ui-title-moon-sway {
-  from {
-    translate: -7px 0;
-  }
-
-  to {
-    translate: 7px 0;
-  }
+  will-change: transform;
 }
 
 .ui-title__sun-glow {
@@ -904,6 +958,10 @@ svg.ui-title__moon-glint {
 }
 
 .ui-title__sun-disc {
+  opacity: calc(0.7 + 0.3 * var(--swell));
+}
+
+.ui-title__sun-edge {
   stroke: var(--or);
   stroke-width: 1.6px;
 }
@@ -927,10 +985,13 @@ svg.ui-title__moon-glint {
   opacity: calc(0.55 + 0.25 * var(--swell));
 }
 
-.ui-title__reflections path {
+/* Drawn at its widest, 3.6 px, and pressed down to 2 px around its own line while unlit. */
+.ui-title__reflection {
   stroke: var(--turquoise);
-  stroke-width: calc(2px + 1.6px * var(--lit));
-  opacity: calc(0.3 + 0.6 * var(--lit));
+  stroke-width: 3.6px;
+  opacity: calc(0.3 + 0.6 * var(--title-lit));
+  transform: scaleY(calc((2 + 1.6 * var(--title-lit)) / 3.6));
+  will-change: opacity, transform;
 }
 
 .ui-title__header {
@@ -951,6 +1012,7 @@ svg.ui-title__moon-glint {
 
 .ui-title__logo {
   position: relative;
+  isolation: isolate;
   color: color-mix(in srgb, var(--or) 60%, var(--texte));
   font-family: var(--font-title);
   font-size: inherit;
@@ -958,30 +1020,63 @@ svg.ui-title__moon-glint {
   line-height: 1;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  text-shadow:
-    0 0 calc(0.25em * var(--ui-halo)) rgb(from var(--or) r g b / calc(0.35 + 0.65 * var(--swell))),
-    0 0 calc(0.6em * var(--ui-halo)) color-mix(in srgb, var(--turquoise) 55%, transparent);
 }
 
-.ui-title__logo::after {
-  content: attr(data-text);
-  content: attr(data-text) / '';
+.ui-title__logo-halo,
+.ui-title__logo-glow,
+.ui-title__logo-sheen {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-      105deg,
-      transparent 42%,
-      color-mix(in srgb, var(--noyau) 35%, #fff) 50%,
-      transparent 58%
-    )
-    no-repeat;
-  background-position: calc(100% * (1 - var(--sheen))) 0;
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: none;
   pointer-events: none;
+}
+
+.ui-title__logo-halo::before,
+.ui-title__logo-glow::before,
+.ui-title__logo-shine::before {
+  content: attr(data-text);
+  content: attr(data-text) / '';
+}
+
+.ui-title__logo-halo {
+  z-index: -2;
+  color: transparent;
+  text-shadow: 0 0 calc(0.6em * var(--ui-halo))
+    color-mix(in srgb, var(--turquoise) 55%, transparent);
+}
+
+.ui-title__logo-glow {
+  z-index: -1;
+  color: transparent;
+  text-shadow: 0 0 calc(0.25em * var(--ui-halo)) var(--or);
+  opacity: calc(0.35 + 0.65 * var(--swell));
+}
+
+/* A window two and a half words wide slides across, with the word inside sliding back: the band of
+   light its mask draws crosses the letters, and nothing repaints. */
+.ui-title__logo-sheen {
+  overflow: hidden;
+}
+
+.ui-title__logo-band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 250%;
+  height: 100%;
+  mask-image: linear-gradient(105deg, transparent 42%, #000 50%, transparent 58%);
+  transform: translateX(calc(-60% * (1 - var(--sheen))));
+  will-change: transform;
+}
+
+.ui-title__logo-shine {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40%;
+  height: 100%;
+  color: color-mix(in srgb, var(--noyau) 35%, #fff);
+  transform: translateX(calc(150% * (1 - var(--sheen))));
+  will-change: transform;
 }
 
 .ui-title__tagline {
@@ -1196,9 +1291,7 @@ svg.ui-title__moon-glint {
 }
 
 .ui-title__body[data-view='credits'] {
-  animation:
-    ui-title-moon 240s linear 30s forwards,
-    ui-credits-dawn var(--credits-roll, 80s) linear infinite;
+  animation: ui-credits-dawn var(--credits-roll, 80s) linear infinite;
 }
 
 @keyframes ui-credits-dawn {
@@ -1222,7 +1315,7 @@ svg.ui-title__moon-glint {
   mask-image: none;
 }
 
-.ui-title__body[data-view='credits'] .ui-title__stars {
+.ui-title__body[data-view='credits'] .ui-title__night {
   opacity: calc((0.6 - 0.25 * var(--swell)) * (1 - var(--credits-dawn)));
 }
 
@@ -1253,6 +1346,16 @@ svg.ui-title__moon-glint {
       calc(-1 * var(--credits-dawn) * (2.2 * var(--sun-scale) + 0.15) * var(--title-em))
     )
     scale(var(--sun-scale));
+}
+
+.ui-title__body[data-view='credits'] .ui-title__sun-disc {
+  opacity: 1;
+}
+
+/* The credits repaint their scene as the sun climbs: drawn flat, its fine lines stay sharp where a
+   layer moved by fractions of a pixel would blur them. */
+.ui-title__body[data-view='credits'] .ui-title__swell {
+  will-change: auto;
 }
 
 .ui-title__body[data-view='credits'] .ui-title__disc-stop {
@@ -10270,7 +10373,7 @@ svg.ui-title__moon-glint {
     );
   }
 
-  .ui svg.ui-title__moon {
+  .ui .ui-title__moon-box {
     translate: -50% 50%;
   }
 

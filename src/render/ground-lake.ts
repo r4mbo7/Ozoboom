@@ -20,7 +20,6 @@ import { RESTING, type WakePose, createFloorWake, groundWake } from './ground-wa
 import { clamp01 } from '../shared/scalar';
 import { createWater, lakeTint } from './ground-water';
 import { musicAt } from './music-at';
-import { edgesShown } from './stage-entry';
 
 const TAU = Math.PI * 2;
 const WHITE = 0xffffff;
@@ -38,7 +37,6 @@ export function createLake(ctx: RenderContext, parent: Container) {
   const floor = new Graphics();
   const lines = new Graphics();
   const petals = new Graphics();
-  const border = new Graphics();
   const coloured = new Container();
   const lit = new Container();
   root.addChild(floor, lines, petals, coloured, lit);
@@ -59,7 +57,6 @@ export function createLake(ctx: RenderContext, parent: Container) {
   let roster = '';
   let hues = playerHues([]);
   const figure = createFloorFigure(root);
-  root.addChild(border);
   const trees = createTrees(root);
   let tiles: Texture[] = [];
 
@@ -114,8 +111,6 @@ export function createLake(ctx: RenderContext, parent: Container) {
       wake.draw(cx, cy, radius, Math.hypot(cx, cy));
       colour.draw(width, height, cx, cy, radius);
       figure.draw(cx, cy, radius);
-      border.clear().rect(0, 0, width, height).stroke({ width: 14, color: WHITE, alpha: 0.08 });
-      border.rect(0, 0, width, height).stroke({ width: 3, color: WHITE, alpha: 0.6 });
 
       water.draw(layout, seed);
       trees.draw(layout.trees);
@@ -128,7 +123,6 @@ export function createLake(ctx: RenderContext, parent: Container) {
       patches.alpha = (SOL_CLAIR_SHARE.tufts - SOL_CLAIR_SHARE.lawn) / 0.5;
       grain.tint = palette.or;
       grain.alpha = light.additive ? 0.16 : 0.24;
-      border.tint = palette.turquoise;
       const tone = lakeTone(frame);
       hour = {
         floor: palette.solClair,
@@ -145,8 +139,6 @@ export function createLake(ctx: RenderContext, parent: Container) {
       trees.style(frame, tone);
     },
     update(state: SimState, frame: Frame): void {
-      // The arena's edge exists only in the game's view: none seen from the sky.
-      border.alpha = edgesShown(ctx.options.entry, performance.now());
       figure.update(state, frame);
       const score = ctx.options.score ?? null;
       const heard = musicAt(score, frame.set, state.set, frame.now, frame.tempo);
