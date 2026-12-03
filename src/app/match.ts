@@ -31,7 +31,8 @@ export interface MatchOptions {
   readonly focus: CameraFocus;
   readonly assist?: () => Assist;
   // The beats of the bar a card choice holds that the game plays again if it is answered now, read
-  // off the music; absent, none (online, where each peer's music is at its own spot).
+  // off the music (online, far enough ahead for each peer to reach its own copy of the line); absent,
+  // none.
   readonly replayBeats?: () => ReplayBeats;
 }
 

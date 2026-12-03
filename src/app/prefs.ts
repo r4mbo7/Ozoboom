@@ -20,6 +20,8 @@ export interface Prefs {
   autoFire: boolean;
   autoAim: boolean;
   fullFrameRate: boolean;
+  showFps: boolean;
+  forceLandscape: boolean;
   classId: string;
   stageId: string;
   // The next game does not play it again.
@@ -43,6 +45,8 @@ const KEYS: Readonly<Record<StoredPref, string>> = {
   autoFire: 'ozoboom.autoFire',
   autoAim: 'ozoboom.autoAim',
   fullFrameRate: 'ozoboom.fullFrameRate',
+  showFps: 'ozoboom.showFps',
+  forceLandscape: 'ozoboom.forceLandscape',
   classId: 'ozoboom.classId',
   stageId: 'ozoboom.stageId',
   trackId: 'ozoboom.trackId',
@@ -66,6 +70,8 @@ export function loadPrefs(storage: () => Storage | null, defaults: Prefs): Prefs
     autoFire: readFlag(storage, KEYS.autoFire) ?? defaults.autoFire,
     autoAim: readFlag(storage, KEYS.autoAim) ?? defaults.autoAim,
     fullFrameRate: readFlag(storage, KEYS.fullFrameRate) ?? defaults.fullFrameRate,
+    showFps: readFlag(storage, KEYS.showFps) ?? defaults.showFps,
+    forceLandscape: readFlag(storage, KEYS.forceLandscape) ?? defaults.forceLandscape,
     classId: readItem(storage, KEYS.classId) ?? defaults.classId,
     stageId: readItem(storage, KEYS.stageId) ?? defaults.stageId,
     trackId: readItem(storage, KEYS.trackId) ?? defaults.trackId,
@@ -92,6 +98,8 @@ export function loadPlayerPrefs(
     autoFire: true,
     autoAim: true,
     fullFrameRate: false,
+    showFps: false,
+    forceLandscape: false,
     classId: DEFAULT_CLASS_ID,
     stageId: firstSetId,
     trackId: '',
@@ -107,6 +115,11 @@ export function loadPlayerPrefs(
     prefs.stageId = firstSetId;
   }
   return prefs;
+}
+
+// Read before the game: it decides where the game starts.
+export function forcesLandscape(storage: () => Storage | null): boolean {
+  return readFlag(storage, KEYS.forceLandscape) ?? false;
 }
 
 export function savePref<K extends StoredPref>(

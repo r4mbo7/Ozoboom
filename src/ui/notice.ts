@@ -41,8 +41,8 @@ export function createNotice(
   actions.append(...items);
   const hint = el('p', 'ui-hint');
   const body = el('div', 'ui-end__body');
-  body.append(emblem, kicker, title, text, detail, actions, hint);
-  element.append(body);
+  body.append(emblem, kicker, title, text, detail, actions);
+  element.append(body, hint);
 
   const menu = createMenu((index) => {
     if (index === 0) {

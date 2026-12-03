@@ -4,7 +4,6 @@ import { t } from '../shared/i18n';
 import type { PlayerId } from '../sim/state';
 import { type ClassInfo, landscapeNotice } from './class-picker';
 import { type ClassPickerScreen, createClassPicker } from './class-screen';
-import { openDiscord } from './discord';
 import { el, fillHint, onPointerClick, setText } from './dom';
 import { type LobbyControls, createLobbyControls } from './lobby-controls';
 import {
@@ -174,7 +173,6 @@ export function createLobby(
   });
   const rows: readonly [HTMLElement, Row][] = [
     [entry.create, 'create'],
-    [entry.discord, 'discord'],
     [entry.codeField, 'code'],
     [entry.join, 'join'],
     [footer.leave, 'leave'],
@@ -184,9 +182,6 @@ export function createLobby(
     switch (row) {
       case 'create':
         actions.createRoom();
-        break;
-      case 'discord':
-        openDiscord();
         break;
       case 'code':
         entry.codeInput.focus();

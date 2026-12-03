@@ -703,11 +703,18 @@ export interface OnlineProbe {
   readonly connectMs: number | null;
 }
 
+// The page time of a beat line the game waited for after a card choice, and of the step past it.
+export interface ResumeSeen {
+  readonly line: number;
+  readonly at: number;
+}
+
 export interface DevProbe {
   readonly cost: FrameCost;
   readonly forcedVersion: string | null;
   // True when a test's player has played and may have changed the devices.
   afterStep(): boolean;
+  resumed(seen: ResumeSeen): void;
   endFrame(time: number): void;
 }
 
@@ -719,6 +726,7 @@ interface ExposedProbe {
   readonly seats: readonly unknown[];
   readonly hash: string;
   readonly online: OnlineProbe | null;
+  readonly resumes: readonly ResumeSeen[];
 }
 
 export function createDevProbe(
@@ -735,6 +743,7 @@ export function createDevProbe(
     enemies: 0,
     perFrameMs: { sim: 0, render: 0, ui: 0 },
   };
+  const resumes: ResumeSeen[] = [];
   const exposed: ExposedProbe = {
     forceVersion: null,
     onStep: null,
@@ -753,6 +762,7 @@ export function createDevProbe(
     get online() {
       return online();
     },
+    resumes,
   };
   Object.assign(window, { ozoboom: exposed });
 
@@ -767,6 +777,9 @@ export function createDevProbe(
       }
       exposed.onStep();
       return true;
+    },
+    resumed(seen) {
+      resumes.push(seen);
     },
     endFrame(time) {
       total.sim += cost.sim;

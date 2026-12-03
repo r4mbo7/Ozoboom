@@ -369,6 +369,11 @@ type SheetPlayer = Pick<
   'id' | 'name' | 'classId' | 'modifiers' | 'levelPower' | 'weapons'
 >;
 
+// A player alone has no name above their stats.
+export function namedInTeam(player: PlayerState, inTeam: boolean): PlayerState {
+  return inTeam ? player : { ...player, name: '' };
+}
+
 export function statsSheet(
   player: SheetPlayer,
   definition: ClassDefinition,

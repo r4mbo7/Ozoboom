@@ -1,7 +1,7 @@
 import type { ClassDefinition } from '../data/types';
 import { t } from '../shared/i18n';
 import { isClassToken } from '../shared/palette';
-import { el, icon } from './dom';
+import { button, el, icon } from './dom';
 import { PHONE } from './icons';
 import { cssName } from './sun';
 import type { ClassPortrait } from './types';
@@ -54,12 +54,20 @@ export function stepperArrow(label: string, flipped: boolean): HTMLButtonElement
 }
 
 // The style sheet shows it only on a touch screen held upright: the set is drawn for landscape.
-export function landscapeNotice(): HTMLElement {
-  const notice = el('p', 'ui-landscape');
+// With a way to force the landscape, a tap on it does, for the phone that does not turn.
+export function landscapeNotice(force?: () => void): HTMLElement {
+  const notice = force === undefined ? el('p', 'ui-landscape') : button('ui-landscape', '');
+  if (force !== undefined) {
+    notice.addEventListener('click', force);
+  }
   const text = el('span', 'ui-landscape__text');
   text.append(
     el('strong', 'ui-landscape__title', t('Turn your phone')),
-    el('span', 'ui-landscape__detail', t('The set plays in landscape.')),
+    el(
+      'span',
+      'ui-landscape__detail',
+      force === undefined ? t('The set plays in landscape.') : t('Or tap to turn the game.'),
+    ),
   );
   notice.append(icon('ui-landscape__icon', PHONE), text);
   return notice;

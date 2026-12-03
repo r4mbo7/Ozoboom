@@ -11,6 +11,8 @@ export interface PauseConfirmation {
   readonly text: string;
   readonly stay: string;
   readonly leave: string;
+  // A way out between the two, which acts at once.
+  readonly instead?: { readonly label: string; activate(): void };
 }
 
 export interface PauseText {
@@ -29,16 +31,16 @@ export interface PauseItem {
   readonly element?: HTMLElement;
   // Asked before `activate`: « stay » goes back to the pause menu.
   readonly confirm?: PauseConfirmation;
-  // Asked each time the pause shows; absent, the entry always is.
-  shown?(): boolean;
   // The rows of a page of its own, with Back under them, that the entry opens in place of `activate`.
   readonly opens?: readonly PauseItem[];
+  // A page of many rows, on two columns where the screen has the width.
+  readonly columns?: boolean;
   activate?(): void;
   adjust?(side: -1 | 1): void;
 }
 
 export interface PauseScreen {
-  // On a question or on a page an entry opened, which `back` leaves for the menu.
+  // On a question or on a page an entry opened, which `back` leaves for the level above.
   readonly nested: boolean;
   // For a pause that does not stop the set.
   show(device: InputDevice, text?: PauseText): void;
@@ -57,7 +59,7 @@ interface View {
   hint: HTMLElement;
 }
 
-// `aside` goes beside the menu, the hint under both.
+// `aside` goes beside the menu.
 function view(
   role: 'dialog' | 'alertdialog',
   heading: string,
@@ -82,8 +84,7 @@ function view(
   if (aside !== undefined) {
     body.append(aside);
   }
-  body.append(parts.hint);
-  section.append(body);
+  section.append(body, parts.hint);
   return parts;
 }
 
@@ -96,38 +97,26 @@ function button(className: string, label: string): HTMLButtonElement {
 const nodeOf = (item: PauseItem, primary: boolean): HTMLElement =>
   item.element ?? button(primary ? 'ui-button ui-button--primary' : 'ui-button', item.label);
 
-interface PausePage {
-  readonly entry: PauseItem;
+interface PauseLevel {
   readonly view: View;
+  readonly nodes: readonly HTMLElement[];
   readonly menu: Menu;
 }
 
-function pageOf(entry: PauseItem, rows: readonly PauseItem[], leave: () => void): PausePage {
-  const shown = view('dialog', entry.label, '');
-  shown.section.setAttribute('aria-label', entry.label);
-  shown.nav.setAttribute('aria-label', entry.label);
-  shown.nav.classList.add('pause__menu--page');
+interface PausePage extends PauseLevel {
+  readonly adjusts: boolean;
+}
+
+function pageView({ label, columns = false }: PauseItem): View {
+  const shown = view('dialog', label, '');
+  shown.section.setAttribute('aria-label', label);
+  shown.nav.setAttribute('aria-label', label);
+  shown.nav.classList.add(columns ? 'pause__menu--settings' : 'pause__menu--levels');
+  if (columns) {
+    shown.body.classList.add('pause--settings');
+  }
   shown.text.hidden = true;
-  const back = button('ui-button', t('Back'));
-  const nodes = [...rows.map((row) => nodeOf(row, false)), back];
-  shown.nav.append(...nodes);
-  const menu = createMenu(
-    (index) => {
-      const row = rows[index];
-      if (row === undefined) {
-        leave();
-      } else {
-        row.activate?.();
-      }
-    },
-    (index, side) => {
-      const row = rows[index];
-      row?.adjust?.(side);
-      return row?.adjust !== undefined;
-    },
-  );
-  menu.setItems(nodes);
-  return { entry, view: shown, menu };
+  return shown;
 }
 
 // The pause screen is the app's, but wears the interface's styles so that it reads as one of its screens.
@@ -150,59 +139,96 @@ export function createPauseScreen(
 
   const menuInput = createMenuInput();
   let device: InputDevice = 'none';
-  let pending: PauseItem | null = null;
-  let opened: PausePage | null = null;
-  let visible: readonly PauseItem[] = items;
+  // The question as it was asked: the team's leader may change under it online.
+  let pending: { readonly item: PauseItem; readonly asked: PauseConfirmation } | null = null;
+  const opened: PausePage[] = [];
 
-  const nodes = items.map((item, index) => nodeOf(item, index === 0));
-  main.nav.append(...nodes);
   const pages = new Map<PauseItem, PausePage>();
-  for (const item of items) {
-    if (item.opens !== undefined) {
-      const page = pageOf(item, item.opens, leavePage);
-      pages.set(item, page);
-      layer.append(page.view.section);
-    }
-  }
-  const menu = createMenu(
-    (index) => {
-      const item = visible[index];
-      const page = item === undefined ? undefined : pages.get(item);
-      if (page !== undefined) {
-        openPage(page);
-      } else if (item?.confirm === undefined) {
-        item?.activate?.();
-      } else {
-        ask(item, item.confirm);
-      }
-    },
-    (index, side) => {
-      const item = visible[index];
-      item?.adjust?.(side);
-      return item?.adjust !== undefined;
-    },
+  const base = levelOf(
+    main,
+    items,
+    items.map((item, index) => nodeOf(item, index === 0)),
   );
 
   const stay = button('ui-button ui-button--primary', '');
+  const other = button('ui-button', '');
   const leave = button('ui-button', '');
-  confirmation.nav.append(stay, leave);
+  confirmation.nav.append(stay, other, leave);
   const confirmMenu = createMenu((index) => {
+    const instead = pending?.asked.instead;
     if (index === 0) {
       cancelConfirmation();
+    } else if (index === 1 && instead !== undefined) {
+      instead.activate();
     } else {
-      pending?.activate?.();
+      pending?.item.activate?.();
     }
   });
-  confirmMenu.setItems([stay, leave]);
   root.append(layer);
 
+  // A node past the rows is Back.
+  function levelOf(
+    shown: View,
+    rows: readonly PauseItem[],
+    nodes: readonly HTMLElement[],
+  ): PauseLevel {
+    shown.nav.append(...nodes);
+    for (const row of rows) {
+      if (row.opens !== undefined) {
+        addPage(row, row.opens);
+      }
+    }
+    const menu = createMenu(
+      (index) => {
+        const row = rows[index];
+        if (row === undefined) {
+          leavePage();
+        } else {
+          choose(row);
+        }
+      },
+      (index, side) => {
+        const row = rows[index];
+        row?.adjust?.(side);
+        return row?.adjust !== undefined;
+      },
+    );
+    menu.setItems(nodes);
+    return { view: shown, nodes, menu };
+  }
+
+  function addPage(entry: PauseItem, rows: readonly PauseItem[]): void {
+    const adjusts = rows.some((row) => row.adjust !== undefined);
+    const shown = pageView(entry);
+    layer.append(shown.section);
+    const nodes = [...rows.map((row) => nodeOf(row, false)), button('ui-button', t('Back'))];
+    pages.set(entry, { ...levelOf(shown, rows, nodes), adjusts });
+  }
+
+  function choose(item: PauseItem): void {
+    const page = pages.get(item);
+    if (page !== undefined) {
+      openPage(page);
+    } else if (item.confirm === undefined) {
+      item.activate?.();
+    } else {
+      ask(item, item.confirm);
+    }
+  }
+
+  function current(): PauseLevel {
+    return opened.at(-1) ?? base;
+  }
+
   function ask(item: PauseItem, asked: PauseConfirmation): void {
-    pending = item;
+    pending = { item, asked };
     confirmation.section.setAttribute('aria-label', asked.question);
     confirmation.nav.setAttribute('aria-label', asked.question);
     setText(confirmation.heading, asked.question);
     setText(confirmation.text, asked.text);
     setText(stay, asked.stay);
+    setText(other, asked.instead?.label ?? '');
+    other.hidden = asked.instead === undefined;
     setText(leave, asked.leave);
     const shown = prompts.for(device);
     fillHint(
@@ -214,9 +240,9 @@ export function createPauseScreen(
       ],
       shown.style,
     );
-    confirmMenu.select(0);
+    confirmMenu.setItems(other.hidden ? [stay, leave] : [stay, other, leave]);
     menuInput.open();
-    main.section.hidden = true;
+    current().view.section.hidden = true;
     confirmation.section.hidden = false;
   }
 
@@ -224,20 +250,18 @@ export function createPauseScreen(
     if (pending === null) {
       return;
     }
-    menu.select(visible.indexOf(pending));
     pending = null;
     confirmation.section.hidden = true;
-    main.section.hidden = false;
+    current().view.section.hidden = false;
   }
 
   function openPage(page: PausePage): void {
-    opened = page;
     const shown = prompts.for(device);
     fillHint(
       page.view.hint,
       [
         { keys: shown.navigate, label: t('navigate') },
-        { keys: shown.navigateRow, label: t('level') },
+        ...(page.adjusts ? [{ keys: shown.navigateRow, label: t('level') }] : []),
         { keys: [shown.confirm], label: t('confirm') },
         { keys: [shown.back], label: t('back') },
       ],
@@ -245,32 +269,29 @@ export function createPauseScreen(
     );
     page.menu.select(0);
     menuInput.open();
-    main.section.hidden = true;
+    current().view.section.hidden = true;
+    opened.push(page);
     page.view.section.hidden = false;
   }
 
   function leavePage(): void {
-    if (opened === null) {
+    const left = opened.pop();
+    if (left === undefined) {
       return;
     }
-    menu.select(visible.indexOf(opened.entry));
-    opened.view.section.hidden = true;
-    opened = null;
+    left.view.section.hidden = true;
     menuInput.open();
-    main.section.hidden = false;
+    const { view: shown, nodes, menu } = current();
+    shown.section.hidden = false;
+    nodes[menu.index]?.scrollIntoView({ block: 'nearest' });
   }
 
   return {
     get nested() {
-      return pending !== null || opened !== null;
+      return pending !== null || opened.length > 0;
     },
     show(next, text = pauseText()) {
       device = next;
-      nodes.forEach((node, index) => {
-        node.hidden = !(items[index]?.shown?.() ?? true);
-      });
-      visible = items.filter((_, index) => nodes[index]?.hidden === false);
-      menu.setItems(nodes.filter((node) => !node.hidden));
       setText(main.heading, text.heading);
       setText(main.text, text.text);
       const shownSheet = sheetFor?.() ?? null;
@@ -278,23 +299,22 @@ export function createPauseScreen(
       sheet.hidden = shownSheet === null;
       main.body.toggleAttribute('data-sheet', shownSheet !== null);
       const shown = prompts.for(device);
-      const navigate = visible.length > 1 ? [{ keys: shown.navigate, label: t('navigate') }] : [];
       fillHint(
         main.hint,
         [
-          ...navigate,
+          { keys: shown.navigate, label: t('navigate') },
           { keys: [shown.confirm], label: t('confirm') },
           { keys: [device === 'gamepad' ? 'Start' : t('Esc')], label: t('resume') },
         ],
         shown.style,
       );
-      menu.select(0);
+      base.menu.select(0);
       menuInput.open();
       main.section.hidden = false;
     },
     hide() {
       pending = null;
-      opened = null;
+      opened.length = 0;
       main.section.hidden = true;
       confirmation.section.hidden = true;
       for (const page of pages.values()) {
@@ -309,8 +329,8 @@ export function createPauseScreen(
       }
     },
     handle(intents, move) {
-      const current = pending === null ? (opened?.menu ?? menu) : confirmMenu;
-      current.handle(menuInput.edges(intents, move));
+      const { menu } = pending === null ? current() : { menu: confirmMenu };
+      menu.handle(menuInput.edges(intents, move));
     },
   };
 }

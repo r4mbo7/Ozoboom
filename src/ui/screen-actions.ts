@@ -23,11 +23,9 @@ export function titleActions(
   shown: Once,
   options: TitleOptionActions,
   menuInput: Pick<MenuInput, 'open'>,
-  feedback: (() => void) | undefined,
   programme: () => void,
 ): TitleActions {
   return {
-    ...(feedback === undefined ? {} : { feedback }),
     ...options,
     programme,
     start: shown.once(() => {
@@ -112,7 +110,11 @@ export function classActions(
 export function stageActions(
   callbacks: Pick<
     UiCallbacks,
-    'onChooseStage' | 'onChooseNight' | 'onConfirmStage' | 'onLeaveStagePicker'
+    | 'onChooseStage'
+    | 'onChooseNight'
+    | 'onConfirmStage'
+    | 'onLeaveStagePicker'
+    | 'onToggleForceLandscape'
   >,
   shown: Once,
 ): StagePickerActions {
@@ -129,6 +131,13 @@ export function stageActions(
     leave: shown.once(() => {
       callbacks.onLeaveStagePicker();
     }),
+    ...(callbacks.onToggleForceLandscape === undefined
+      ? {}
+      : {
+          forceLandscape() {
+            callbacks.onToggleForceLandscape?.(true);
+          },
+        }),
   };
 }
 

@@ -16,6 +16,7 @@ import { reachesLine } from './held-bar';
 import { createMusic, type Music } from './music';
 import { musicHits } from './music-hits';
 import { loadSamples, type SampleBank } from './samples';
+import { openLiveContext } from './session';
 import type { SoundFiles } from './sound-file';
 import {
   createSfx,
@@ -267,7 +268,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
   };
 
   const open = (): Running => {
-    const context = (options.createContext ?? (() => new AudioContext()))();
+    const context = (options.createContext ?? openLiveContext)();
     const master = createMasterChain(context, {
       muted,
       volume,
@@ -341,7 +342,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
         ? context.resume()
         : Promise.resolve();
     },
-    replayBeats() {
+    replayBeats(ahead) {
       const holding = holdingHeardBar();
       if (holding === null) {
         return 0;
@@ -350,7 +351,9 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
         flush();
       }
       const now = heardNow(holding.context);
-      return now === null ? 0 : holding.music.replayBeatsAt(now, holding.context.currentTime);
+      return now === null
+        ? 0
+        : holding.music.replayBeatsAt(now, holding.context.currentTime, ahead);
     },
     waitsForBeat(state) {
       const holding = holdingHeardBar();

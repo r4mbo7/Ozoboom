@@ -27,6 +27,8 @@ export interface UiFrame {
   resumesAt?: number | null;
   // The entry the run opens on, a bar past its landing; absent or null otherwise.
   entry?: EntryPoster | null;
+  // The frames drawn in the last second, for the corner counter; absent or null while it does not show.
+  fps?: number | null;
 }
 
 // The two bars a run opens on, in page milliseconds (`performance.now`), its line-up poster, and what
@@ -217,6 +219,9 @@ export interface UiCallbacks {
   onToggleAutoFire(enabled: boolean): void;
   onToggleAutoAim(enabled: boolean): void;
   onToggleFullFrameRate(enabled: boolean): void;
+  onToggleShowFps(enabled: boolean): void;
+  // The whole page reloads. Absent, the title has no Force landscape entry: the screen is not touched.
+  onToggleForceLandscape?(enabled: boolean): void;
   onSetPseudo(pseudo: string): void;
   onBoardName(pseudo: string): void;
   // The game reloads in it (ADR 0017).
@@ -275,9 +280,13 @@ export interface Ui {
     autoFire: boolean;
     autoAim: boolean;
     fullFrameRate: boolean;
+    showFps: boolean;
+    forceLandscape: boolean;
     pseudo: string;
     device: InputDevice;
   }): void;
+  // Calm mode changed elsewhere than on the title: in the pause.
+  setCalmMode(enabled: boolean): void;
   showClassPicker(model: ClassPickerModel): void;
   showVisits(count: number): void;
   showChangelogNews(news: boolean): void;

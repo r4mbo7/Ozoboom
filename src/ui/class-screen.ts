@@ -120,7 +120,12 @@ export function createClassPicker(
   sheetTwin.element.dataset.slot = 's0';
   const invite = createInvite();
   // Friends join a room from their own device, with its code.
-  const roomInvite = actions.room === undefined ? null : createRoomInvite();
+  const roomInvite =
+    actions.room === undefined
+      ? null
+      : createRoomInvite(() => {
+          paintStatus();
+        });
   const inviteElement = roomInvite?.element ?? invite.element;
 
   const row = el('div', 'ui-classcards');
@@ -193,7 +198,7 @@ export function createClassPicker(
     actions.leave();
   });
   const buttons = createButtonRow(row, [
-    ...(roomInvite === null ? [] : [roomInvite.copy]),
+    ...(roomInvite === null ? [] : [roomInvite.button]),
     endless.toggle.button,
     confirm,
     learn,
@@ -211,14 +216,20 @@ export function createClassPicker(
   const picks = el('div', 'ui-picks');
   picks.append(hero.element, seatsBox, inviteElement, row);
   const body = el('div', 'ui-lobby__body');
-  body.append(header, landscapeNotice(), picks, footer, status, hint);
+  // Alone, the player saw it on the stages; a guest who came by a link sees no screen before this one.
+  const notice = actions.room === undefined ? [] : [landscapeNotice()];
+  body.append(header, ...notice, picks, footer, status, hint);
+  if (roomInvite !== null) {
+    body.append(roomInvite.link);
+  }
   element.append(body);
-  // On the next frame, as the cards: a sheet changes width with the screen, and a sheet joins.
+  // On the next frame, as the cards: a sheet changes width with the screen, and a sheet joins. The
+  // screen too, whose height alone changes what a sheet shows and not the size it holds.
   if (typeof ResizeObserver !== 'undefined') {
     const rooms = new ResizeObserver(() => {
       requestAnimationFrame(keepSheetRooms);
     });
-    for (const part of [hero.element, ...sheets.map((seatSheet) => seatSheet.element)]) {
+    for (const part of [body, hero.element, ...sheets.map((seatSheet) => seatSheet.element)]) {
       rooms.observe(part);
     }
   }
@@ -323,7 +334,9 @@ export function createClassPicker(
   // Alone, the room waits for a friend; then for the others, and last for this seat.
   function roomStatus(own: PickerSeat): string {
     if (model.seats.length < 2) {
-      return t('Waiting for a player');
+      return roomInvite === null || roomInvite.message === ''
+        ? t('Waiting for a player')
+        : roomInvite.message;
     }
     const others = model.seats
       .filter((seat) => seat !== own && !cursors.isReady(seat.playerId))
@@ -370,6 +383,14 @@ export function createClassPicker(
     );
   }
 
+  // Online, the invite stands among the buttons, then in the free seat while there is one.
+  function inviteHome(): HTMLElement | null {
+    if (roomInvite === null || !joinable()) {
+      return null;
+    }
+    return alone() ? footer : roomInvite.element;
+  }
+
   function paintHint(): void {
     if (device === null) {
       return;
@@ -406,10 +427,10 @@ export function createClassPicker(
     if (focused === learn) {
       return t('learn');
     }
-    if (focused === back || (focused !== null && focused === roomInvite?.copy)) {
+    if (focused === back) {
       return t('confirm');
     }
-    if (alone() && (focused === null || focused === confirm)) {
+    if (alone() || (focused !== null && focused === roomInvite?.button)) {
       return t('invite');
     }
     return (together() || model.room !== undefined) && (focused === null || focused === confirm)
@@ -484,14 +505,17 @@ export function createClassPicker(
   }
 
   function paintInvite(): void {
-    inviteElement.hidden = !joinable();
-    if (roomInvite !== null) {
-      // Alone, the launch button copies the link.
-      roomInvite.copy.hidden = !joinable() || alone();
-    }
+    inviteElement.hidden = !joinable() || alone();
     inviteElement.dataset.slot = inviteSlot(model.seats);
-    if (model.room !== undefined) {
-      roomInvite?.show(model.room.code, model.room.link);
+    if (roomInvite !== null) {
+      const home = inviteHome();
+      roomInvite.button.hidden = home === null;
+      if (home !== null) {
+        roomInvite.stand(home);
+      }
+      if (model.room !== undefined) {
+        roomInvite.show(model.room.code, model.room.link);
+      }
     }
   }
 
@@ -527,6 +551,12 @@ export function createClassPicker(
     });
   }
 
+  function paintStatus(): void {
+    const own = ownSeat();
+    setText(status, own === undefined ? '' : roomStatus(own));
+    status.hidden = status.textContent === '';
+  }
+
   function paintLaunch(): void {
     const { stage } = model;
     const oneScene = stage === null;
@@ -535,16 +565,8 @@ export function createClassPicker(
     const waiting = cursors.waiting(seats);
     const own = ownSeat();
     if (own !== undefined) {
-      // Online, alone, the button invites a friend; then it locks this seat's pick in, and takes it
-      // back.
-      setText(
-        confirmText,
-        alone()
-          ? t('Invite a friend')
-          : cursors.isReady(own.playerId)
-            ? t('Change character')
-            : t('Ready'),
-      );
+      // Online, the button locks this seat's pick in, and takes it back.
+      setText(confirmText, cursors.isReady(own.playerId) ? t('Change character') : t('Ready'));
       setText(confirmMore, '');
       confirm.setAttribute('aria-disabled', 'false');
     } else {
@@ -567,8 +589,8 @@ export function createClassPicker(
         ),
       );
     }
-    setText(status, own === undefined ? '' : roomStatus(own));
-    status.hidden = status.textContent === '';
+    confirm.hidden = alone();
+    paintStatus();
     for (const go of goes) {
       go.set(launchLabel(night));
     }
@@ -610,12 +632,19 @@ export function createClassPicker(
       buttons.reset();
       inputs.clear();
       cursors.open();
+      roomInvite?.forget();
       syncRoom();
       paint();
       layOutDue = true;
     },
     setModel(next) {
+      const home = inviteHome();
       model = next;
+      if (inviteHome() !== home) {
+        // The buttons changed under the cursor, and the copy has been answered.
+        roomInvite?.forget();
+        buttons.reset();
+      }
       inputs.keep(next.seats);
       syncRoom();
       cursors.follow(next.seats);

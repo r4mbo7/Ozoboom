@@ -165,9 +165,9 @@ export function createEnd(
   const ticket = createScoreTicket(element, score, scoreValue, record);
   // The ticket counts over the cards, which wait for it to fold.
   const stage = el('div', 'ui-end__stage');
-  stage.append(table, ticket.ticket);
+  stage.append(pill, table, ticket.ticket);
   // The details tell how the game went, right under the title that says how it ended.
-  body.append(emblem, title, details, text, pill, stage, actions, hint);
+  body.append(emblem, title, details, text, stage, actions, hint);
   element.append(body);
 
   let items: HTMLElement[] = [];

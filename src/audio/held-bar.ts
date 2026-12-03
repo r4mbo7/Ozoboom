@@ -72,18 +72,23 @@ export function loopSeconds(hold: HeldBar): number {
 }
 
 // The first beat line of the loop a sixteenth after `now` at least, or the output's latency, where
-// the cut can still be scheduled; with `beats`, the first such line the game playing those beats
-// again lands on, a bar later at most. Passes start at the end of the first, on the loop's beat 1.
+// the cut can still be scheduled, and `ahead` seconds more, the time a pick takes to reach the game
+// online; with `beats`, the first such line the game playing those beats again lands on, a bar later
+// at most. Passes start at the end of the first, on the loop's beat 1.
 export function resumeLine(
   hold: HeldBar,
   clock: Anchor,
-  { now, currentTime }: { readonly now: number; readonly currentTime: number },
+  {
+    now,
+    currentTime,
+    ahead = 0,
+  }: { readonly now: number; readonly currentTime: number; readonly ahead?: number },
   beats?: ReplayBeats,
 ): ResumeLine {
   const { tempo } = hold;
   const end = tickToTime(clock, hold.untilTick);
   const beat = beatSeconds(tempo);
-  const earliest = now + resumeLead(tempo, currentTime - now);
+  const earliest = now + resumeLead(tempo, currentTime - now) + ahead;
   const first = Math.max(0, Math.ceil((earliest - end) / beat - ON_LINE_TOLERANCE_SECONDS));
   const lines = beats === undefined ? first : first + wrap(-beats - first, BEATS_PER_BAR);
   return { at: end + lines * beat, beats: beatsLeft(lines) };

@@ -27,6 +27,10 @@ export function createToggle(label: string, hint: string, onText: string, offTex
   };
 }
 
+export function createCalmToggle(): Toggle {
+  return createToggle(t('Calm mode'), t('No strobes, shakes or strong glows'), t('On'), t('Off'));
+}
+
 export function createHitSoundToggle(): Toggle {
   return createToggle(t('Hit sound'), t('A note for every hit'), t('On'), t('Off'));
 }
@@ -34,6 +38,16 @@ export function createHitSoundToggle(): Toggle {
 // On, the game draws every refresh of the screen; the menus stay at about 30 frames a second.
 export function createFrameRateToggle(): Toggle {
   return createToggle(t('Frame rate'), t('60 spares the graphics card'), t('Max'), '60');
+}
+
+// On, a corner of the set counts the frames drawn in the last second.
+export function createShowFpsToggle(): Toggle {
+  return createToggle(t('Show FPS'), t('Frames a second, in game'), t('On'), t('Off'));
+}
+
+// On a touch screen only: a phone whose page stays upright shows the game turned by a quarter.
+export function createForceLandscapeToggle(): Toggle {
+  return createToggle(t('Force landscape'), t('If the screen does not turn'), t('On'), t('Off'));
 }
 
 // The touch screen always fires and aims by itself: these switches only show elsewhere.

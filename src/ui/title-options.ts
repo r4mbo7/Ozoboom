@@ -20,6 +20,8 @@ export type TitleOptionActions = Pick<
   | 'toggleAutoFire'
   | 'toggleAutoAim'
   | 'toggleFullFrameRate'
+  | 'toggleShowFps'
+  | 'toggleForceLandscape'
   | 'setPseudo'
 >;
 
@@ -33,12 +35,15 @@ type TitleOptionCallbacks = Pick<
   | 'onToggleAutoFire'
   | 'onToggleAutoAim'
   | 'onToggleFullFrameRate'
+  | 'onToggleShowFps'
+  | 'onToggleForceLandscape'
   | 'onSetPseudo'
 >;
 
 export interface TitleSettings {
   readonly actions: TitleOptionActions;
   calmMode(): boolean;
+  setCalmMode(enabled: boolean): void;
   apply(next?: TitleOptions): void;
 }
 
@@ -55,6 +60,8 @@ export function createTitleOptions(
     autoFire: false,
     autoAim: false,
     fullFrameRate: false,
+    showFps: false,
+    forceLandscape: false,
     pseudo: '',
   };
 
@@ -78,6 +85,8 @@ export function createTitleOptions(
     change({ mix: { ...options.mix, [bus]: level } });
     callbacks.onSetMix(bus, level);
   }
+
+  const { onToggleForceLandscape } = callbacks;
 
   return {
     actions: {
@@ -113,12 +122,27 @@ export function createTitleOptions(
         change({ fullFrameRate: !options.fullFrameRate });
         callbacks.onToggleFullFrameRate(options.fullFrameRate);
       },
+      toggleShowFps() {
+        change({ showFps: !options.showFps });
+        callbacks.onToggleShowFps(options.showFps);
+      },
+      ...(onToggleForceLandscape === undefined
+        ? {}
+        : {
+            toggleForceLandscape() {
+              change({ forceLandscape: !options.forceLandscape });
+              onToggleForceLandscape(options.forceLandscape);
+            },
+          }),
       setPseudo(pseudo) {
         change({ pseudo });
         callbacks.onSetPseudo(pseudo);
       },
     },
     calmMode: () => options.calmMode,
+    setCalmMode(enabled) {
+      change({ calmMode: enabled });
+    },
     apply(next = options) {
       change(next);
     },

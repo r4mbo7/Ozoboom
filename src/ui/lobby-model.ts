@@ -80,8 +80,8 @@ export function lobbyHint(prompts: DevicePrompts): LobbyHint {
   };
 }
 
-export type Row = 'create' | 'discord' | 'code' | 'join' | 'leave';
-export const ENTRY_ROWS: readonly Row[] = ['create', 'discord', 'code', 'join', 'leave'];
+export type Row = 'create' | 'code' | 'join' | 'leave';
+export const ENTRY_ROWS: readonly Row[] = ['create', 'code', 'join', 'leave'];
 
 export function stageCards(sets: readonly SetDefinition[]): StageCard[] {
   return sets.map((set) => ({

@@ -12,6 +12,21 @@ body {
   display: block;
 }
 
+/* The frame turned by a quarter on an upright page, sized by `frameBox`. */
+.forced-landscape {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.forced-landscape iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+}
+
 .pause {
   display: flex;
   flex-direction: column;
@@ -24,6 +39,8 @@ body {
 .pause__text {
   color: var(--ui-muted);
   font-size: 18px;
+  white-space: pre-line;
+  text-wrap: balance;
 }
 
 .pause__menu {
@@ -34,9 +51,30 @@ body {
   margin-top: 12px;
 }
 
-/* A page of level rows: as wide as the title's, so that a row's hint holds on one line. */
-.pause__menu--page {
+/* A page: as wide as the title's, so that a row's hint holds on one line. */
+:is(.pause__menu--levels, .pause__menu--settings) {
   width: min(100%, 420px);
+}
+
+/* The settings on two columns, as the title's. */
+@media (min-width: 900px), (max-height: 520px) and (min-width: 600px) {
+  .pause--settings {
+    width: min(100%, 960px);
+  }
+
+  .pause__menu--settings {
+    display: grid;
+    grid-template-rows: repeat(5, auto);
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 12px calc(24px + var(--ui-chevron));
+    width: 100%;
+  }
+
+  /* A touch screen has neither the assists nor the controls: seven entries stand on four rows. */
+  [data-touch] .pause__menu--settings {
+    grid-template-rows: repeat(4, auto);
+  }
 }
 
 .pause__main {
@@ -47,7 +85,7 @@ body {
   width: 100%;
 }
 
-/* The sheet of the player who paused, beside the menu, the hint under both. */
+/* The sheet of the player who paused, beside the menu. */
 .pause[data-sheet] {
   display: grid;
   grid-template-columns: minmax(0, 360px) minmax(0, 480px);
@@ -64,10 +102,6 @@ body {
   text-align: start;
 }
 
-.pause[data-sheet] > .ui-hint {
-  grid-column: 1 / -1;
-}
-
 /* Too narrow for two columns, or a phone held sideways: the sheet comes under the menu. */
 @media (max-width: 899px), (max-height: 520px) {
   .pause[data-sheet] {
@@ -80,15 +114,37 @@ body {
   }
 }
 
-/* A phone held sideways: the sheet at its compact size, every row kept. */
-@media (max-height: 520px) {
-  .pause__menu--page {
-    gap: 8px;
+/* A low window, 1024x600: a page's rows close up to hold without scrolling. */
+@media (max-height: 640px) {
+  :is(.pause__menu--levels, .pause__menu--settings) {
+    row-gap: 8px;
   }
 
-  .pause__menu--page .ui-button {
-    min-height: 48px;
+  :is(.pause__menu--levels, .pause__menu--settings) .ui-button {
     padding-block: 6px;
+  }
+}
+
+/* A phone held sideways: the sheet at its compact size, every row kept. */
+@media (max-height: 520px) {
+  .pause__menu--settings {
+    padding-inline: var(--ui-chevron);
+  }
+
+  :is(.pause__menu--levels, .pause__menu--settings) .ui-toggle__hint {
+    display: none;
+  }
+
+  .pause__menu--levels {
+    row-gap: 6px;
+  }
+
+  .pause__menu--levels .ui-button {
+    min-height: 44px;
+  }
+
+  .pause__menu--settings .ui-button {
+    min-height: 48px;
   }
 
   .pause .ui-stats {

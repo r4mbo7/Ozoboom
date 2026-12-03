@@ -36,9 +36,10 @@ export interface AudioEngine {
   // play the events of. Null once there, and without a running, heard context.
   waitsForBeat(state: SimState): number | null;
   // While a choice holds a bar on a running, heard context: the beats of that bar the game plays
-  // again if its cards are answered now, from the loop's next beat line; else none. The pick that
-  // ends the choice carries them.
-  replayBeats(): ReplayBeats;
+  // again if its cards are answered now, from the loop's next beat line `ahead` seconds on at least
+  // (online, the time the pick takes to reach the game); else none. The pick that ends the choice
+  // carries them.
+  replayBeats(ahead?: number): ReplayBeats;
   // Each frame of the entry a run opens on, until `landsAt` (`performance.now`): the first call makes
   // the menus leave within a sixteenth, plays the entry's sounds and lands the tick of `state` on
   // `landsAt`, the music at full level. Keeps the music playing with `state`, which it does not play

@@ -105,8 +105,9 @@ export interface Music {
   // after `now` at least. Null when no choice waits.
   resumeOnBeat(now: number, currentTime: number): number | null;
   // While a choice holds a bar with no resume set: the beats of that bar the game would play again
-  // if the cards were answered `now`, from the loop's next beat line; else none.
-  replayBeatsAt(now: number, currentTime: number): ReplayBeats;
+  // if the cards were answered `now`, from the loop's next beat line `ahead` seconds on at least;
+  // else none.
+  replayBeatsAt(now: number, currentTime: number, ahead?: number): ReplayBeats;
   // A choice holds a bar: its cards are open, or answered and the game has not moved on.
   holdsBar(): boolean;
 }
@@ -608,11 +609,11 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
       dive.to('running', currentTime, groove.tempo, at);
       return at;
     },
-    replayBeatsAt(now, currentTime) {
+    replayBeatsAt(now, currentTime, ahead) {
       if (hold === null || anchor === null || hold.resumesAt !== null) {
         return 0;
       }
-      offered = { hold, line: resumeLine(hold, anchor, { now, currentTime }) };
+      offered = { hold, line: resumeLine(hold, anchor, { now, currentTime, ahead: ahead ?? 0 }) };
       return offered.line.beats;
     },
     update(state, now, currentTime) {

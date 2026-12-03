@@ -45,6 +45,7 @@ import { type Menu, createMenu } from './menu';
 import { MARKS, namesIn } from './names-in';
 import { type MenuInput, createMenuInput } from './navigation';
 import { type OfferView, createOfferStats } from './offer-stats';
+import { namedInTeam } from './stats-model';
 import type { Prompts } from './prompts';
 import type { UiFrame, UpgradeCue } from './types';
 import { placesKey, createPlaceRow } from './weapon-place';
@@ -788,7 +789,7 @@ function createPanel(playerId: PlayerId, host: UpgradeHost, effects: HTMLElement
     if (shownPlaces !== null) {
       shownPlaces = null;
       host.offerPlaces(playerId, null);
-      delete element.dataset.bar;
+      setFlag(element, 'bar', false);
       watchBar(null);
     }
   }
@@ -969,7 +970,7 @@ function createPanel(playerId: PlayerId, host: UpgradeHost, effects: HTMLElement
       if (player !== undefined) {
         const previewed =
           snapshot.device === 'touch' ? -1 : stats.view === 'stats' ? held : menu.index;
-        stats.fill(offer, player, content, tempo.ticksPerBeat, previewed);
+        stats.fill(offer, namedInTeam(player, inTeam), content, tempo.ticksPerBeat, previewed);
       }
     },
     reset,
@@ -1225,6 +1226,14 @@ export function createUpgradeOverlay(host: UpgradeHost): UpgradeOverlay {
         shown.every((panel) => panel.done),
       );
       updateChips(waiting.chips);
+      // Kept while the overlay leaves, the bar already given back: the chosen card flies from where it lay.
+      const alone = shown.length === 1 && waiting.chips.length === 0 ? shown[0] : undefined;
+      if (alone === undefined) {
+        delete element.dataset.alone;
+      } else {
+        element.dataset.alone = alone.element.hasAttribute('data-bar') ? 'bar' : 'bare';
+      }
+      setFlag(element, 'pair', shown.length === 2 && waiting.chips.length === 0);
       setText(wait, waiting.waiting ?? '');
       wait.hidden = waiting.waiting === null;
       element.hidden = false;

@@ -1,8 +1,5 @@
 import { t } from '../shared/i18n';
-import { openDiscord } from './discord';
 import { button, el, onPointerClick } from './dom';
-import { createActionButton } from './feedback-button';
-import { DISCORD } from './icons';
 import { normalizeRoomCode } from './lobby-model';
 
 function blurOnEnterOrEscape(input: HTMLInputElement, onEnter?: () => void): void {
@@ -39,7 +36,6 @@ export function createLobbyError(): HTMLElement {
 export interface EntryPanel {
   readonly element: HTMLElement;
   readonly create: HTMLButtonElement;
-  readonly discord: HTMLButtonElement;
   readonly codeField: HTMLElement;
   readonly codeInput: HTMLInputElement;
   readonly join: HTMLButtonElement;
@@ -52,12 +48,6 @@ export function createEntryPanel(
   linkedCode: string,
 ): EntryPanel {
   const create = button('ui-button ui-button--primary', t('Create a room'));
-  const discord = createActionButton(
-    t('Find your crew'),
-    t('Round up your roadies on Discord'),
-    DISCORD,
-  );
-  discord.tabIndex = -1;
   const codeInput = el('input', 'ui-lobby__input ui-lobby__input--code');
   codeInput.type = 'text';
   codeInput.autocomplete = 'off';
@@ -69,13 +59,7 @@ export function createEntryPanel(
   codeField.append(el('span', 'ui-field__label', t('Room code')), codeInput);
   const join = button('ui-button', t('Join'));
   const element = el('div', 'ui-panel ui-lobby__entry');
-  element.append(
-    create,
-    discord,
-    el('p', 'ui-lobby__or', t('or join a friend’s room')),
-    codeField,
-    join,
-  );
+  element.append(create, el('p', 'ui-lobby__or', t('or join a friend’s room')), codeField, join);
 
   function submit(): void {
     const code = normalizeRoomCode(codeInput.value);
@@ -85,7 +69,6 @@ export function createEntryPanel(
   }
 
   onPointerClick(create, createRoom);
-  onPointerClick(discord, openDiscord);
   onPointerClick(join, submit);
   codeInput.addEventListener('input', () => {
     const code = normalizeRoomCode(codeInput.value);
@@ -97,7 +80,7 @@ export function createEntryPanel(
   if (linkedCode !== '') {
     codeInput.value = linkedCode;
   }
-  return { element, create, discord, codeField, codeInput, join, submit };
+  return { element, create, codeField, codeInput, join, submit };
 }
 
 export interface LobbyFooter {

@@ -5,6 +5,7 @@ import { PLAY } from './icons';
 import { createNightTabs, launchLabel, nightLength, nightNote, nightOf } from './night';
 import { formatTempo } from './format';
 import { createButtonRow } from './button-row';
+import { landscapeNotice } from './class-picker';
 import { stepClass } from './lobby-model';
 import type { Prompts } from './prompts';
 import { stagePreview } from './stage-preview';
@@ -136,6 +137,8 @@ export interface StagePickerActions {
   chooseNight(night: Night): void;
   confirm(): void;
   leave(): void;
+  // Absent where the game has no such setting.
+  readonly forceLandscape?: () => void;
 }
 
 export interface StagePickerScreen {
@@ -187,7 +190,8 @@ export function createStagePicker(
   footer.append(toClasses, back);
   const hint = el('p', 'ui-hint');
   const body = el('div', 'ui-lobby__body');
-  body.append(watching, nights.element, note, cards.element, footer, hint);
+  const notice = landscapeNotice(actions.forceLandscape);
+  body.append(watching, nights.element, notice, note, cards.element, footer, hint);
   element.append(body);
 
   let device: InputDevice | null = null;
@@ -252,6 +256,8 @@ export function createStagePicker(
       nights.setReadonly(guest());
       watching.hidden = !guest();
       toClasses.hidden = guest();
+      // Forcing the landscape reloads the page, which would leave the room.
+      notice.hidden = next.room !== undefined;
       setText(
         back,
         next.room === undefined

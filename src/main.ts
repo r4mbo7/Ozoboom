@@ -1,9 +1,13 @@
 import './style.css';
 import './app/app.css';
 import { DevUrlError, type DevOptions, readDevOptions } from './app/dev';
+import { createFrameHolder, holdsFrame } from './app/forced-landscape';
 import { startGame } from './app/game';
 import { startLocale } from './app/locale';
+import { forcesLandscape } from './app/prefs';
+import { browserStorage } from './app/storage';
 import { CONTENT } from './data/content';
+import { hasTouchScreen } from './ui';
 import { DEFAULT_BPM, beatPeriodMs } from './shared/tempo';
 
 const root = document.querySelector('#app');
@@ -34,4 +38,8 @@ function devOptions(page: HTMLElement): DevOptions {
 }
 
 startLocale();
-await startGame(root, devOptions(root));
+if (holdsFrame(window, forcesLandscape(browserStorage), hasTouchScreen())) {
+  root.append(createFrameHolder(window.location.href));
+} else {
+  await startGame(root, devOptions(root));
+}

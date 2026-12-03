@@ -60,8 +60,8 @@ export function createLanguageList(
   });
   group.append(...items);
   const hint = el('p', 'ui-hint');
-  body.append(el('h2', 'ui-heading', t('Language')), group, hint);
-  element.append(body);
+  body.append(el('h2', 'ui-heading', t('Language')), group);
+  element.append(body, hint);
 
   function hide(): void {
     element.hidden = true;

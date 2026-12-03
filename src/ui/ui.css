@@ -46,6 +46,8 @@
   --ui-gap: 16px;
   --ui-side-width: 300px;
   --ui-chevron: 22px;
+  /* Under the key help, at the foot of every screen that has nothing under it. */
+  --ui-help-room: max(20px, env(safe-area-inset-bottom));
 
   position: fixed;
   inset: 0;
@@ -260,10 +262,6 @@
   flex-direction: column;
   gap: 12px;
   width: 100%;
-  margin-top: 12px;
-}
-
-.ui-languages__body > .ui-hint {
   margin-top: 12px;
 }
 
@@ -1119,7 +1117,7 @@ svg.ui-title__lake {
 .ui-title__body > .ui-hint {
   position: absolute;
   inset-inline: 0;
-  bottom: 20px;
+  bottom: var(--ui-help-room);
   margin-inline: auto;
   width: fit-content;
   max-width: calc(100% - 2 * 88px);
@@ -1135,7 +1133,7 @@ svg.ui-title__lake {
 @media (min-width: 900px) {
   .ui-menu--settings {
     display: grid;
-    grid-template-rows: repeat(6, auto);
+    grid-template-rows: repeat(5, auto);
     grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
     gap: 12px calc(24px + var(--ui-chevron));
@@ -1704,6 +1702,22 @@ svg.ui-title__lake {
   }
 }
 
+/* A phone held upright: half a row is too narrow for a label beside its icon, or a subtitle beside
+   the sound's bars. */
+@media (max-width: 480px) {
+  .ui-title__pair > .ui-button {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 4px;
+    padding-inline: 8px;
+    text-align: center;
+  }
+
+  .ui-title__body[data-view='main'] .ui-volume .ui-toggle__hint {
+    display: none;
+  }
+}
+
 /* A phone held sideways under the browser's bars: the title still holds whole. */
 @media (max-height: 400px) {
   .ui-title {
@@ -1934,6 +1948,10 @@ svg.ui-title__lake {
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
+}
+
+.ui-stats__who:empty {
+  display: none;
 }
 
 .ui-stats__name {
@@ -3004,10 +3022,6 @@ svg.ui-title__lake {
 }
 
 /* Online, the invite holds the room's code: friends join with it from their own device. */
-.ui-invite--room {
-  gap: 10px;
-}
-
 .ui-invite__code {
   font-family: var(--font-title);
   font-size: clamp(28px, 3.2vw, 44px);
@@ -3026,18 +3040,8 @@ svg.ui-title__lake {
   white-space: nowrap;
 }
 
-.ui-button.ui-invite__copy {
-  justify-content: center;
-  width: auto;
-  min-height: 44px;
-  padding: 8px 20px;
-  border-color: var(--seat-ink);
-  background: var(--seat-ink);
-  color: var(--seat-color);
-}
-
 .ui-invite__status {
-  min-height: 1.25em;
+  margin: 0;
   font-size: 15px;
   font-weight: 700;
 }
@@ -3105,7 +3109,8 @@ svg.ui-title__lake {
 /* A seat's cursor: a dashed ring in its colour while it picks, solid once it is ready, when its
    card dims for the others. */
 [data-seat='1'],
-.ui-invite {
+.ui-invite,
+.ui-invite-button {
   --seat-color: var(--turquoise);
 }
 
@@ -3125,7 +3130,8 @@ svg.ui-title__lake {
    colour (night) and near-white over a dark one (day): it holds on every moment of the sun. As
    text on a panel, the colour is pulled toward the text colour, as the other --ui tints are. */
 [data-seat],
-.ui-invite {
+.ui-invite,
+.ui-invite-button {
   --seat-ink: oklch(from var(--seat-color) clamp(0.12, calc((0.55 - l) * 1000), 0.97) 0.02 h);
   --seat-text: color-mix(in srgb, var(--seat-color) 60%, var(--texte));
 }
@@ -3334,7 +3340,7 @@ svg.ui-title__lake {
   margin: 0;
   color: color-mix(in srgb, var(--class-color) 70%, var(--texte));
   font-family: var(--font-title);
-  font-size: clamp(20px, 3.4cqi, 46px);
+  font-size: clamp(clamp(18px, 7.2cqi, 20px), 3.4cqi, 46px);
   font-weight: 900;
   line-height: 1.05;
   text-wrap: balance;
@@ -3457,13 +3463,13 @@ svg.ui-title__lake {
     padding: 10px;
   }
 
-  .ui-classpicker[data-together] .ui-invite__plus {
+  .ui-classpicker[data-together] .ui-invite .ui-invite__plus {
     width: 32px;
     height: 32px;
     font-size: 20px;
   }
 
-  .ui-classpicker[data-together] .ui-invite__text {
+  .ui-classpicker[data-together] .ui-invite .ui-invite__text {
     font-size: 16px;
   }
 
@@ -3699,6 +3705,18 @@ svg.ui-title__lake {
     align-items: center;
     gap: 4px 10px;
   }
+
+  /* Online, the same pill over the cards, what came of the copy before it. */
+  .ui-classpicker[data-many][data-seats='2'] .ui-picks > .ui-room-invite {
+    container-type: normal;
+    flex-flow: row-reverse wrap;
+    grid-area: invite;
+    justify-content: flex-start;
+    justify-self: end;
+    align-self: end;
+    gap: 4px calc(var(--ui-chevron) + 8px);
+    margin-inline-end: var(--cards-edge, 0);
+  }
 }
 
 /* Where the cards are short of height, the invite shrinks to the height of a line. */
@@ -3749,8 +3767,8 @@ svg.ui-title__lake {
     font-size: 22px;
   }
 
-  /* Online on a phone held sideways, several players: each sheet keeps its player and character,
-     and the invite holds the code and its button on one line. */
+  /* Online on a phone held sideways, several players: each sheet keeps its player and
+     character. */
   .ui-lobbyroom .ui-classpicker[data-together] .ui-seatsheet {
     grid-template-areas:
       'head head'
@@ -3766,25 +3784,9 @@ svg.ui-title__lake {
     display: none;
   }
 
-  .ui-lobbyroom .ui-classpicker[data-together] .ui-invite--room {
-    flex-direction: row;
-  }
-
-  .ui-lobbyroom
-    .ui-classpicker[data-together]
-    .ui-invite--room
-    :is(.ui-invite__plus, .ui-invite__text) {
-    display: none;
-  }
-
-  .ui-lobbyroom .ui-classpicker[data-together] .ui-invite--room .ui-invite__body {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-
-  .ui-lobbyroom .ui-classpicker[data-together] .ui-invite__code {
-    font-size: 26px;
+  /* As wide as the column, whatever edge its cards leave. */
+  .ui-classpicker[data-many][data-seats='2'] .ui-picks > .ui-room-invite {
+    margin-inline-end: 0;
   }
 
   .ui-classpicker[data-many]:not([data-together]) .ui-hero {
@@ -3941,6 +3943,20 @@ svg.ui-title__lake {
   padding: 32px var(--ui-gap);
 }
 
+/* The keys stay at the foot of the entry, the rest centred in the room left. */
+.ui-lobby .ui-lobby__body {
+  justify-content: flex-start;
+  padding-bottom: 20px;
+}
+
+.ui-lobby .ui-lobby__body > .ui-lobby__header {
+  margin-top: auto;
+}
+
+.ui-lobby .ui-lobby__body > .ui-lobby__actions {
+  margin-bottom: auto;
+}
+
 .ui-lobby__header {
   display: flex;
   flex-direction: column;
@@ -3979,9 +3995,16 @@ svg.ui-title__lake {
 }
 
 @media (orientation: portrait) and (pointer: coarse) {
-  .ui-landscape {
+  .ui-landscape:not([hidden]) {
     display: flex;
   }
+}
+
+button.ui-landscape {
+  color: inherit;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
 .ui-landscape__icon {
@@ -4118,7 +4141,7 @@ svg.ui-title__lake {
   box-shadow: 0 0 0 2px var(--turquoise);
 }
 
-.ui-lobby__entry .ui-button:not(.ui-action) {
+.ui-lobby__entry .ui-button {
   justify-content: center;
 }
 
@@ -4476,9 +4499,9 @@ svg.ui-title__lake {
   min-height: 1.4em;
 }
 
-/* A phone held sideways: the scenes lie two by two, their art beside their name, and the tabs and
-   the buttons slim down, so that the screen holds whole. */
-@media (max-height: 520px) {
+/* A phone: held sideways, the scenes lie two by two, their art beside their name; held upright, one
+   under the other, without it. The tabs and the buttons slim down, so that the screen holds whole. */
+@media (max-height: 520px), (max-width: 520px) and (orientation: portrait) {
   .ui-stagepicker .ui-lobby__body {
     padding-block: 8px;
     gap: 8px;
@@ -4561,7 +4584,7 @@ svg.ui-title__lake {
 
 /* Above a phone, the scene screen fills the height: the row of cards takes what the tabs, the buttons
    and the keys leave, and each picture grows up to a square, cropping its sides. */
-@media (min-height: 521px) {
+@media (min-height: 521px) and (min-width: 521px) {
   .ui-stagepicker .ui-lobby__body {
     width: min(100%, 2400px);
     height: 100%;
@@ -4596,9 +4619,85 @@ svg.ui-title__lake {
 }
 
 /* A screen held upright lays the cards two by two rather than leaving the last one alone. */
-@media (min-height: 521px) and (max-aspect-ratio: 1 / 1) {
+@media (min-height: 521px) and (min-width: 521px) and (max-aspect-ratio: 1 / 1) {
   .ui-stagepicker .ui-stagecards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) and (orientation: portrait) {
+  .ui-stagepicker .ui-lobby__body {
+    gap: 10px;
+  }
+
+  /* The ring of the scene picked keeps clear of the next one. */
+  .ui-stagepicker .ui-stagecards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  /* No picture: it would leave the name and its tags too narrow. */
+  .ui-stagepicker .ui-stage {
+    display: flex;
+    padding: 8px 14px;
+  }
+
+  .ui-stagepicker .ui-stage__art {
+    display: none;
+  }
+
+  .ui-stagepicker :is(.ui-stage__name, .ui-stage__meta) {
+    align-self: start;
+  }
+
+  .ui-stagepicker .ui-stage__name {
+    font-size: 20px;
+  }
+
+  .ui-stagepicker .ui-stage__chip {
+    font-size: 13px;
+  }
+
+  .ui-stagepicker .ui-stage__tag {
+    top: 10px;
+    inset-inline: auto 14px;
+  }
+
+  .ui-stagepicker .ui-nights__tab {
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+
+  /* As wide as the scenes. */
+  .ui-stagepicker .ui-landscape {
+    width: calc(100% - 2 * var(--ui-chevron));
+    padding-inline: 18px;
+  }
+
+  .ui-stagepicker .ui-lobby__actions {
+    flex-wrap: nowrap;
+    align-items: stretch;
+    width: 100%;
+    padding-inline: var(--ui-chevron);
+  }
+
+  .ui-stagepicker .ui-lobby__actions .ui-button,
+  .ui-stagepicker .ui-lobby__actions .ui-button:not(.ui-button--primary) {
+    flex: 1 1 0;
+    justify-content: center;
+    width: auto;
+    min-width: 0;
+    padding: 8px 12px;
+    font-size: 15px;
+    line-height: 1.2;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .ui-stagepicker .ui-lobby__actions .ui-button--primary {
+    flex-grow: 1.3;
+    font-size: 17px;
+    letter-spacing: 0.06em;
   }
 }
 
@@ -4622,10 +4721,180 @@ svg.ui-title__lake {
     position: absolute;
     grid-area: auto;
     inset-inline: 0;
-    bottom: 20px;
+    bottom: var(--ui-help-room);
     width: fit-content;
     max-width: calc(100% - 2 * 88px);
     margin-inline: auto;
+  }
+}
+
+/* A touch screen shows no keys: a phone held upright takes back their room. */
+@media (max-width: 520px) and (orientation: portrait) and (pointer: coarse) {
+  .ui-screen.ui-stagepicker .ui-lobby__body {
+    padding-bottom: 16px;
+  }
+}
+
+/* Two to four players on a landscape screen: the sheets run to the foot of the screen, so that the
+   tallest character fits, and the buttons, the status and the keys stand under the cards. */
+@media (min-aspect-ratio: 4 / 3) and (min-height: 521px) {
+  .ui-classpicker[data-many][data-together] .ui-lobby__body {
+    --foot: 20px;
+
+    padding-bottom: var(--foot);
+  }
+
+  .ui-classpicker[data-many][data-together] .ui-lobby__body > .ui-hint {
+    position: static;
+    grid-area: hint;
+    flex-wrap: wrap;
+    justify-self: center;
+    gap: 4px 24px;
+    max-width: 100%;
+    margin-inline: 0;
+  }
+
+  .ui-classpicker[data-many][data-together] .ui-lobby__body > .ui-lobby__actions {
+    grid-area: actions;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .ui-classpicker[data-many][data-together] .ui-lobby__body > .ui-launch__status {
+    grid-area: status;
+    justify-self: center;
+  }
+
+  /* In the column of the cards, the buttons share its width before a text takes a second line. */
+  .ui-classpicker[data-many][data-together] .ui-lobby__body > .ui-lobby__actions .ui-button {
+    flex: 0 1 260px;
+    min-width: 0;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .ui-classpicker[data-many][data-together] .ui-lobby__body > .ui-lobby__actions .ui-launch {
+    flex: 0 1 max-content;
+    min-width: min(320px, 50%);
+    white-space: normal;
+  }
+
+  /* Two players: the sheets have the whole height of their column, beside the title. */
+  .ui-classpicker[data-many][data-seats='2'] .ui-lobby__body {
+    --edge: clamp(10px, calc(2.2vh - 4px), 32px);
+
+    grid-template-areas:
+      'hero header'
+      'hero invite'
+      'hero cards'
+      'hero actions'
+      'hero hint';
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    padding-top: var(--edge);
+  }
+
+  .ui-lobbyroom .ui-classpicker[data-many][data-seats='2'] .ui-lobby__body {
+    grid-template-areas:
+      'hero header'
+      'hero invite'
+      'hero cards'
+      'hero actions'
+      'hero status'
+      'hero hint';
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+  }
+
+  .ui-classpicker[data-many][data-seats='2'] .ui-lobby__body > .ui-lobby__header {
+    grid-area: header;
+  }
+
+  /* As far from the bottom of the screen as from its top. */
+  .ui-classpicker[data-many][data-seats='2'] .ui-picks__seats {
+    margin-bottom: min(0px, calc(var(--edge) - var(--foot)));
+  }
+
+  /* Three or four: the sheets share the height of the two sides, from under the title. */
+  .ui-classpicker[data-many]:is([data-seats='3'], [data-seats='4']) .ui-lobby__body {
+    --side: clamp(250px, 26vw, 680px);
+
+    display: grid;
+    grid-template-areas:
+      'header header header'
+      'left cards right'
+      'left actions right'
+      'left hint right';
+    grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    align-items: stretch;
+    column-gap: clamp(10px, 1.2vw, 28px);
+  }
+
+  .ui-lobbyroom .ui-classpicker[data-many]:is([data-seats='3'], [data-seats='4']) .ui-lobby__body {
+    grid-template-areas:
+      'header header header'
+      'left cards right'
+      'left actions right'
+      'left status right'
+      'left hint right';
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  }
+
+  .ui-classpicker[data-many]:is([data-seats='3'], [data-seats='4']) .ui-lobby__header {
+    grid-area: header;
+  }
+
+  .ui-classpicker[data-many]:is([data-seats='3'], [data-seats='4']) .ui-picks {
+    display: contents;
+  }
+
+  .ui-classpicker[data-many]:is([data-seats='3'], [data-seats='4']) .ui-picks [data-slot] {
+    --gap: clamp(8px, 1.6vh, 22px);
+
+    align-self: start;
+    height: calc(50% - var(--gap) / 2);
+  }
+
+  .ui-classpicker[data-many]:is([data-seats='3'], [data-seats='4'])
+    .ui-picks
+    :is([data-slot='s0'], [data-slot='s2']) {
+    grid-area: left;
+  }
+
+  .ui-classpicker[data-many]:is([data-seats='3'], [data-seats='4'])
+    .ui-picks
+    :is([data-slot='s1'], [data-slot='s3']) {
+    grid-area: right;
+  }
+
+  .ui-classpicker[data-many]:is([data-seats='3'], [data-seats='4'])
+    .ui-picks
+    :is([data-slot='s2'], [data-slot='s3']) {
+    align-self: end;
+  }
+
+  .ui-classpicker[data-many]:is([data-seats='3'], [data-seats='4']) .ui-lobby__actions .ui-launch {
+    min-width: min(260px, 50%);
+    padding-inline: 12px;
+    font-size: clamp(16px, 1.3vw, 22px);
+    letter-spacing: 0.1em;
+  }
+}
+
+/* On a short screen the buttons and the status leave their height to the cards. */
+@media (min-aspect-ratio: 4 / 3) and (min-height: 521px) and (max-height: 640px) {
+  .ui-classpicker[data-many][data-together] .ui-lobby__body > .ui-lobby__actions {
+    gap: 12px;
+  }
+
+  .ui-classpicker[data-many][data-together] .ui-lobby__body > .ui-lobby__actions .ui-button {
+    min-height: 48px;
+    padding: 4px 12px;
+    font-size: 15px;
+    letter-spacing: 0.04em;
+  }
+
+  .ui-classpicker[data-many][data-together] .ui-lobby__body > .ui-launch__status {
+    font-size: 16px;
   }
 }
 
@@ -4643,6 +4912,110 @@ svg.ui-title__lake {
 
 .ui-launch__detail:empty {
   display: none;
+}
+
+/* Online, the invite: the launch button of the one alone, then the pill of the free seat. */
+.ui-classpicker .ui-lobby__body .ui-button.ui-invite-button {
+  flex: none;
+  justify-content: center;
+  gap: 4px 12px;
+  width: max-content;
+  min-width: 320px;
+  max-width: none;
+  padding: 8px 24px 8px 14px;
+  border-color: var(--seat-color);
+  background: var(--seat-color);
+  color: var(--seat-ink);
+  white-space: nowrap;
+  animation: ui-invite-pulse 1.4s ease-out infinite;
+}
+
+/* The pulse would hide the ring of a lit button. */
+.ui-classpicker .ui-lobby__body .ui-button.ui-invite-button:is([aria-current], :focus-visible),
+.calm > .ui .ui-classpicker .ui-lobby__body .ui-button.ui-invite-button {
+  animation: none;
+}
+
+.ui-invite-button .ui-invite__plus {
+  width: 40px;
+  height: 40px;
+}
+
+.ui-invite-button .ui-invite__text {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.ui-invite-button .ui-invite__code {
+  font-size: 36px;
+}
+
+/* A phone: the height of the buttons beside it, and no wider than the screen held upright. */
+@media (max-height: 520px), (max-width: 720px) {
+  .ui-classpicker .ui-lobby__body .ui-button.ui-invite-button {
+    min-width: max-content;
+    min-height: 40px;
+    padding: 4px 16px 4px 6px;
+  }
+
+  .ui-classpicker .ui-lobby__body .ui-lobby__actions > .ui-button.ui-invite-button {
+    flex: 1.3 1 0;
+  }
+
+  .ui-invite-button .ui-invite__plus {
+    width: 28px;
+    height: 28px;
+    font-size: 18px;
+  }
+
+  .ui-invite-button .ui-invite__text {
+    font-size: 15px;
+  }
+
+  .ui-invite-button .ui-invite__code {
+    font-size: 24px;
+  }
+}
+
+.ui-room-invite {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--texte);
+  text-align: center;
+  container-type: inline-size;
+}
+
+.ui-room-invite[hidden] {
+  display: none;
+}
+
+/* A seat narrower than the button: smaller, and the code under its words when it still runs over. */
+@container (max-width: 430px) {
+  .ui-classpicker .ui-lobby__body .ui-room-invite > .ui-button.ui-invite-button {
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+    padding: 8px 14px 8px 10px;
+    white-space: normal;
+  }
+
+  .ui-room-invite .ui-invite__plus {
+    width: 28px;
+    height: 28px;
+    font-size: 18px;
+  }
+
+  .ui-room-invite .ui-invite__text {
+    font-size: 15px;
+  }
+
+  .ui-room-invite .ui-invite__code {
+    font-size: 26px;
+  }
 }
 
 /* Online, under the buttons: who the room still waits for. */
@@ -4860,6 +5233,29 @@ svg.ui-title__lake {
   opacity: 0;
   transform: translateX(-50%);
   transition: opacity 0.6s ease;
+}
+
+/* "Show FPS": the frames drawn in the last second, in the corner the HUD leaves free. */
+.ui-fps {
+  position: fixed;
+  inset-block-start: max(var(--ui-gap), env(safe-area-inset-top));
+  inset-inline-end: max(var(--ui-gap), env(safe-area-inset-right));
+  margin: 0;
+  padding: 2px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sol) 82%, transparent);
+  color: var(--ui-muted);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* A touch screen has its pause button in that corner: the counter stands under it. */
+[data-touch] .ui-fps {
+  inset-block-start: calc(max(var(--ui-gap), env(safe-area-inset-top)) + 46px);
 }
 
 [dir='rtl'] .ui-hud__watched {
@@ -6502,6 +6898,14 @@ svg.ui-title__lake {
   pointer-events: auto;
 }
 
+/* The key help at the foot of the overlay, what it shows centred in the room over it. Not for a touch
+   screen, which hides the help: what is left keeps the middle of the screen. */
+.ui-overlay:has(> .ui-hint):not([data-touch] *) {
+  grid-template-rows: 1fr auto;
+  row-gap: 16px;
+  padding-bottom: var(--ui-help-room);
+}
+
 .ui-upgrade {
   /* How far below its padding box the room under the panels runs: to the screen's edge. */
   --under-reach: 32px;
@@ -7220,7 +7624,12 @@ svg.ui-title__lake {
   mask-composite: exclude;
 }
 
+/* The cards take the room between the score and the buttons, up to --end-card. */
 .ui-end {
+  --end-card: 300px;
+
+  place-items: stretch center;
+  padding-block: 24px var(--ui-help-room);
   background:
     radial-gradient(ellipse 60% 50% at 50% 0%, var(--end-tint), transparent 70%),
     color-mix(in srgb, var(--sol) 90%, transparent);
@@ -7236,10 +7645,12 @@ svg.ui-title__lake {
 
 /* Wide enough for the row of five buttons in a language longer than the French. */
 .ui-end__body {
+  --end-gap: 8px;
+
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: var(--end-gap);
   width: min(100%, 1200px);
   text-align: center;
 }
@@ -7573,8 +7984,14 @@ svg.ui-title__lake {
 
 /* Three players or more fill the row: the lesson goes under their cards, in one line. */
 .ui-end__table:has(.ui-end__seat:nth-child(3)) {
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: center;
   gap: 10px;
+}
+
+.ui-end__table:has(.ui-end__seat:nth-child(3)) .ui-end__cards {
+  flex: 1 0 auto;
+  width: 100%;
 }
 
 .ui-end__table:has(.ui-end__seat:nth-child(3)) .ui-end__lesson {
@@ -7821,10 +8238,28 @@ svg.ui-title__lake {
   transform: rotateY(180deg);
 }
 
-/* Every face stacks in one cell: the card keeps the size of the tallest. */
+/* Every face stacks in one cell: the card keeps the size of the tallest, and the rows of the others
+   spread over it. */
 .ui-end-card__face--back {
   align-items: stretch;
   gap: 8px;
+}
+
+.ui-end-card__face--back :is(.ui-stats, .ui-stats__rows) {
+  flex: 1 0 auto;
+}
+
+/* Half the face each, so that the feats of the team's cards line up. */
+.ui-end-card__face--back :is(.ui-end-card__feats, .ui-end-card__kit) {
+  flex: 1 0 0;
+}
+
+.ui-end-card__face--back :is(.ui-end-card__feats, .ui-stats__rows) {
+  align-content: space-evenly;
+}
+
+.ui-end-card__kit {
+  justify-content: space-evenly;
 }
 
 .ui-end-card__face[data-face='stats'] {
@@ -8002,6 +8437,15 @@ svg.ui-title__lake {
   font-weight: 700;
 }
 
+/* Alone, a card has no title: its slack goes above and below its name. */
+.ui-end__seat:only-child .ui-end-card__face {
+  justify-content: center;
+}
+
+.ui-end__seat:only-child .ui-end-card__face:has(.ui-end-card__build) .ui-end-card__head {
+  margin-top: auto;
+}
+
 .ui-end-card__gear,
 .ui-end-card__count {
   display: inline-flex;
@@ -8079,16 +8523,25 @@ svg.ui-title__lake {
 
 /* The score's ticket and the cards share one place, as tall as the taller of the two: the ticket
    counts while the cards wait hidden, then folds into the score above them as the cards are dealt;
-   the score opens it again, the cards fading out as it unfolds. */
+   the score opens it again, the cards fading out as it unfolds. The room they leave goes in equal
+   parts above the score, under it and above the buttons. */
 .ui-end__stage {
   display: grid;
-  justify-items: center;
-  align-items: start;
+  flex: 1 0 auto;
+  grid-template-rows:
+    minmax(0, 1fr) auto minmax(0, 1fr) minmax(auto, min(100%, var(--end-card)))
+    minmax(0, 1fr);
+  place-items: center;
   width: 100%;
 }
 
 .ui-end__stage > * {
-  grid-area: 1 / 1;
+  grid-area: 4 / 1;
+}
+
+.ui-end__stage > .ui-end__pill {
+  grid-row: 2;
+  margin-bottom: var(--end-gap);
 }
 
 .ui-end__table {
@@ -8101,7 +8554,6 @@ svg.ui-title__lake {
   visibility: hidden;
 }
 
-/* The cards stand as tall as their place, which the ticket may make taller. */
 .ui-end__stage > .ui-end__table {
   align-self: stretch;
 }
@@ -8234,6 +8686,183 @@ svg.ui-title__lake {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+/* From the 1280x720 reference up, the title, the cards and the ticket grow with the screen. */
+@media (min-width: 1280px) and (min-height: 720px) {
+  .ui-end {
+    --end-unit: clamp(1px, min(100vw / 1280, 100dvh / 720), 1.6px);
+    --end-card: calc(360 * var(--end-unit));
+  }
+
+  .ui-end__body {
+    width: min(100%, calc(1200 * var(--end-unit)));
+  }
+
+  .ui-end__title {
+    font-size: calc(56 * var(--end-unit));
+  }
+
+  .ui-end__stage {
+    margin-block: calc(12 * var(--end-unit) - var(--end-gap)) 8px;
+  }
+
+  .ui-end__stage > .ui-end__pill {
+    margin-bottom: calc(12 * var(--end-unit));
+  }
+
+  .ui-end__cards {
+    grid-auto-columns: minmax(0, calc(260 * var(--end-unit)));
+  }
+
+  .ui-end-card__face {
+    gap: calc(4 * var(--end-unit));
+    padding: calc(14 * var(--end-unit)) calc(20 * var(--end-unit)) calc(12 * var(--end-unit));
+  }
+
+  .ui-end-card__head {
+    gap: calc(6 * var(--end-unit));
+  }
+
+  .ui-end-card__mark {
+    width: calc(72 * var(--end-unit));
+    height: calc(72 * var(--end-unit));
+    padding: calc(14 * var(--end-unit));
+  }
+
+  .ui-end-card__state {
+    font-size: calc(13 * var(--end-unit));
+  }
+
+  .ui-end-card__name {
+    font-size: calc(24 * var(--end-unit));
+  }
+
+  .ui-end-card__class {
+    font-size: calc(17 * var(--end-unit));
+  }
+
+  .ui-end-card__title {
+    font-size: calc(16 * var(--end-unit));
+  }
+
+  .ui-end-card__proof {
+    font-size: calc(18 * var(--end-unit));
+  }
+
+  .ui-end-card__build {
+    font-size: calc(18 * var(--end-unit));
+  }
+
+  .ui-end-card__icon {
+    width: calc(24 * var(--end-unit));
+    height: calc(24 * var(--end-unit));
+  }
+
+  .ui-end-card__feats {
+    font-size: calc(14 * var(--end-unit));
+  }
+
+  .ui-end-card__feat strong {
+    font-size: calc(15 * var(--end-unit));
+  }
+
+  .ui-end-card__kit {
+    font-size: calc(13 * var(--end-unit));
+  }
+
+  .ui-end-card__line .ui-end-card__icon {
+    width: calc(18 * var(--end-unit));
+    height: calc(18 * var(--end-unit));
+  }
+
+  /* The stats, the tallest face, still fit under the open form of the pseudo. */
+  .ui-end-card__face--back {
+    gap: calc(8 * var(--end-unit));
+    padding-block: calc(10 * var(--end-unit)) calc(8 * var(--end-unit));
+  }
+
+  .ui-end-card__face--back :is(.ui-end-card__name, .ui-stats__who) {
+    font-size: calc(20 * var(--end-unit));
+  }
+
+  .ui-end-card__face .ui-stats__rows {
+    grid-template-columns: minmax(0, 1fr) calc(26 * var(--end-unit)) max-content max-content;
+  }
+
+  .ui-end-card__face .ui-stats__rows:not(:has(.ui-stats__gain:not(:empty))) {
+    grid-template-columns: minmax(0, 1fr) calc(26 * var(--end-unit)) max-content;
+  }
+
+  .ui-end-card__face :is(.ui-stats__label, .ui-stats__specialhead),
+  .ui-end-card__face .ui-stats__specialrow .ui-stats__label {
+    font-size: calc(11.5 * var(--end-unit));
+  }
+
+  .ui-end-card__face :is(.ui-stats__label, .ui-stats__value, .ui-stats__gain) {
+    line-height: calc(16 * var(--end-unit));
+  }
+
+  .ui-end-card__face .ui-stats__step {
+    width: calc(4 * var(--end-unit));
+    height: calc(10 * var(--end-unit));
+  }
+
+  .ui-end-card__face :is(.ui-stats__value, .ui-stats__specialname) {
+    font-size: calc(13 * var(--end-unit));
+  }
+
+  .ui-end-card__face .ui-stats__gain {
+    font-size: calc(11 * var(--end-unit));
+  }
+
+  .ui-end__lesson {
+    max-width: calc(660 * var(--end-unit));
+  }
+
+  .ui-lesson__scene {
+    width: calc(240 * var(--end-unit));
+  }
+
+  .ui-lesson__title {
+    font-size: calc(18 * var(--end-unit));
+  }
+
+  .ui-lesson__how {
+    font-size: calc(14 * var(--end-unit));
+  }
+
+  .ui-end__ticket {
+    width: min(calc(460 * var(--end-unit)), 100%);
+  }
+
+  .ui-end__ticket-lines {
+    font-size: calc(16 * var(--end-unit));
+  }
+
+  .ui-end__ticket-price {
+    font-size: calc(14 * var(--end-unit));
+  }
+
+  .ui-end__ticket-line--total {
+    font-size: calc(20 * var(--end-unit));
+  }
+
+  .ui-end__ticket-line--total .ui-end__ticket-label {
+    font-size: calc(13 * var(--end-unit));
+  }
+
+  .ui-end__record {
+    font-size: calc(14 * var(--end-unit));
+  }
+
+  .ui-end:not(.ui-notice) .ui-end__actions {
+    margin-top: 0;
+  }
+
+  .ui-end__body > .ui-hint {
+    margin-top: 6px;
+  }
 }
 
 /* Team */
@@ -9019,6 +9648,191 @@ svg.ui-title__lake {
   }
 }
 
+/* One player's choice, nobody awaited, at a desktop: a column as tall as the screen, or as the room over
+   the game bar, the help at its foot and the cards taking the height between. */
+@media (min-width: 1025px) and (min-height: 701px) {
+  .ui:not([data-touch]) .ui-upgrade[data-alone] {
+    --foot-room: var(--ui-help-room);
+
+    padding-bottom: var(--foot-room);
+  }
+
+  /* 20px above the game bar too. */
+  .ui:not([data-touch]) .ui-upgrade[data-alone='bar'] {
+    --foot-room: 106px;
+  }
+
+  /* The rooms over and under the panel, which hold it in the middle. */
+  .ui:not([data-touch]) .ui-upgrade[data-alone] .ui-offers::before,
+  .ui:not([data-touch]) .ui-upgrade[data-alone] .ui-offers__under {
+    display: none;
+  }
+
+  .ui:not([data-touch]) .ui-upgrade[data-alone] .ui-offers__panels {
+    flex: 1;
+  }
+
+  .ui:not([data-touch]) .ui-upgrade[data-alone] .ui-offer__views {
+    flex: 1;
+  }
+
+  /* The pill is a little taller than the help, whose foot stands 20px up with it or without. */
+  .ui:not([data-touch]) .ui-upgrade[data-alone] .ui-reroll {
+    margin-block: -3px;
+  }
+
+  .ui:not([data-touch]) .ui-upgrade[data-alone] .ui-cards:not([data-count='5'], [data-count='6']) {
+    --card-width: clamp(200px, (100vw - 120px - (var(--cols) - 1) * 24px) / var(--cols), 480px);
+    /* What the kicker, the heading, the help and the cards' margins leave. */
+    --card-room: min(1.5 * var(--card-width), 100vh - 192px - var(--foot-room));
+    /* The heads take the first of the height, the text grows past 1.25px only with tall cards; at
+       292px of width a card of 1px already holds every text. */
+    --card-unit: clamp(
+      1px,
+      max(
+        min(var(--card-width) / 340, 1.25px),
+        min(var(--card-width) / 292, var(--card-room) / 450)
+      ),
+      1.5px
+    );
+    --card-margin: calc(36 * var(--card-unit));
+
+    /* The heads share one row, the bodies the other: the heads take the room left, all the same. */
+    grid-template-rows: minmax(calc(72 * var(--card-unit)), 1fr) auto;
+    row-gap: calc(12 * var(--card-unit));
+    height: min(1.5 * var(--card-width), 100% - var(--card-margin));
+    min-height: min-content;
+    margin: calc(20 * var(--card-unit)) 0 calc(16 * var(--card-unit));
+  }
+
+  .ui:not([data-touch]) .ui-upgrade[data-alone] .ui-cards[data-count='4'] {
+    --card-width: clamp(200px, (100vw - 64px - 3 * 16px) / 4, 480px);
+
+    /* Cards as wide as the screen allows keep its margins, whatever their unit. */
+    column-gap: min(16 * var(--card-unit), (100vw - 64px - 4 * var(--card-width)) / 3);
+  }
+
+  .ui:not([data-touch])
+    .ui-upgrade[data-alone]
+    .ui-cards:not([data-count='5'], [data-count='6'])
+    .ui-card {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* As tall as its row: the medal sizes itself from it. */
+  .ui:not([data-touch])
+    .ui-upgrade[data-alone]
+    .ui-cards:not([data-count='5'], [data-count='6'])
+    .ui-card__head {
+    --head-height: 100cqh;
+
+    container-type: size;
+    grid-area: 1 / 1;
+    height: auto;
+  }
+
+  .ui:not([data-touch])
+    .ui-upgrade[data-alone]
+    .ui-cards:not([data-count='5'], [data-count='6'])
+    .ui-card[data-kind='weapon']
+    .ui-card__head {
+    /* The strip's room is in the padding, out of the head's inner height. */
+    --head-height: (100cqh + var(--strip-height) + var(--strip-inset) + var(--hit-room));
+  }
+
+  .ui:not([data-touch])
+    .ui-upgrade[data-alone]
+    .ui-cards:not([data-count='5'], [data-count='6'])
+    .ui-card__medal {
+    width: clamp(40px, var(--head-height) * 0.46, 160px);
+    height: clamp(40px, var(--head-height) * 0.46, 160px);
+  }
+
+  .ui:not([data-touch])
+    .ui-upgrade[data-alone]
+    .ui-cards:not([data-count='5'], [data-count='6'])
+    .ui-card__body {
+    display: flex;
+    grid-area: 2 / 1;
+    flex-direction: column;
+    align-items: center;
+    align-self: stretch;
+    gap: var(--card-gap);
+  }
+
+  /* At the foot of the head, above it: the weapon's head is positioned too. */
+  .ui:not([data-touch])
+    .ui-upgrade[data-alone]
+    .ui-cards:not([data-count='5'], [data-count='6'])
+    .ui-card__steps {
+    position: relative;
+    z-index: 1;
+    grid-area: 1 / 1;
+    align-self: end;
+    inset: auto;
+    margin: 0 calc(var(--strip-inset) / 2) var(--strip-inset);
+  }
+}
+
+/* Two panels side by side, nothing under them: they run down to the foot of the screen, where their
+   helps stand on one line, at the height every screen's does. */
+@media (min-width: 1101px) and (min-height: 701px) {
+  .ui-upgrade[data-pair]:not([data-touch] *) {
+    --panel-foot: 9px;
+
+    padding-bottom: calc(var(--ui-help-room) - var(--panel-foot) - 1px);
+  }
+
+  .ui-upgrade[data-pair]:not([data-touch] *) .ui-offers::before,
+  .ui-upgrade[data-pair]:not([data-touch] *) .ui-offers > .ui-offers__under {
+    display: none;
+  }
+
+  .ui-upgrade[data-pair]:not([data-touch] *) .ui-offers__panels {
+    flex: 1;
+  }
+
+  .ui-upgrade[data-pair]:not([data-touch] *) .ui-offers__panels .ui-offer {
+    padding-bottom: var(--panel-foot);
+  }
+
+  .ui-upgrade[data-pair]:not([data-touch] *) .ui-offer__views {
+    flex: 1;
+  }
+}
+
+/* The help in the middle of its panel, the reroll before it and the key to the stats after. */
+@media (min-width: 1025px) and (min-height: 701px) {
+  .ui-upgrade:is([data-alone='bare'], [data-pair]):not([data-touch] *)
+    .ui-offer:not([data-view='stats'])
+    .ui-offer__foot {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    max-width: 100%;
+  }
+
+  .ui-upgrade:is([data-alone='bare'], [data-pair]):not([data-touch] *) .ui-offer__foot > * {
+    grid-row: 1;
+  }
+
+  .ui-upgrade:is([data-alone='bare'], [data-pair]):not([data-touch] *) .ui-hint {
+    grid-column: 2;
+  }
+
+  .ui-upgrade:is([data-alone='bare'], [data-pair]):not([data-touch] *) .ui-reroll {
+    grid-column: 1;
+    justify-self: end;
+  }
+
+  .ui-upgrade:is([data-alone='bare'], [data-pair]):not([data-touch] *) .ui-offer__toggle {
+    grid-column: 3;
+    justify-self: start;
+  }
+}
+
 .ui-offers__panels:is([data-count='3'], [data-count='4']) .ui-card__family {
   font-size: calc(11 * var(--card-unit));
 }
@@ -9619,6 +10433,11 @@ svg.ui-title__lake {
   color: var(--ui-muted);
   font-size: 18px;
   font-weight: 700;
+}
+
+/* No cards to spread over the height: it stays in the middle. */
+.ui-notice {
+  place-items: center;
 }
 
 .ui-notice__detail {
@@ -10980,6 +11799,10 @@ svg.ui-title__lake {
     padding-block: 12px;
   }
 
+  .ui-end {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
   .ui-upgrade__body {
     gap: 2px;
   }
@@ -11226,7 +12049,7 @@ svg.ui-title__lake {
 
   /* The cards hold a stats face: the rows above and below them close up a little. */
   .ui-end__body {
-    gap: 4px;
+    --end-gap: 4px;
   }
 
   .ui-end__emblem,
@@ -11243,7 +12066,7 @@ svg.ui-title__lake {
 
   /* Three players or more and the lesson's strip: the screen tightens to keep the folded score. */
   .ui-end__body:has(.ui-end__seat:nth-child(3)):has(.ui-end__lesson:not([hidden])) {
-    gap: 2px;
+    --end-gap: 2px;
   }
 
   .ui-end__body:has(.ui-end__seat:nth-child(3)):has(.ui-end__lesson:not([hidden])) .ui-end__title {
@@ -11383,6 +12206,10 @@ svg.ui-title__lake {
     font-size: 15px;
   }
 
+  .ui-end__seat:only-child .ui-end-card__face:has(.ui-end-card__build) .ui-end-card__head {
+    margin-top: 0;
+  }
+
   .ui-end-card__title {
     margin-top: 4px;
     padding-top: 4px;
@@ -11488,10 +12315,6 @@ svg.ui-title__lake {
     display: none;
   }
 
-  .ui-end__body {
-    gap: 8px;
-  }
-
   .ui-end__emblem {
     display: none;
   }
@@ -11514,7 +12337,7 @@ svg.ui-title__lake {
   }
 
   .ui-end__body:has(.ui-end__seat:nth-child(3)):has(.ui-end__lesson:not([hidden])) {
-    gap: 6px;
+    --end-gap: 6px;
   }
 
   .ui-end-card__face {

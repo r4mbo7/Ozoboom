@@ -98,8 +98,8 @@ export function createRemapView(
 
   const hint = el('p', 'ui-hint');
   const body = el('div', 'ui-remap__body');
-  body.append(header, tabRow, panels.keyboard, panels.gamepad, status, actions, hint);
-  element.append(body);
+  body.append(header, tabRow, panels.keyboard, panels.gamepad, status, actions);
+  element.append(body, hint);
 
   return {
     layer,

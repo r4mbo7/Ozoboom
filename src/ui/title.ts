@@ -4,11 +4,11 @@ import { formatNumber } from './format';
 import {
   createActionButton,
   createControlsButton,
-  createFeedbackButton,
+  createSettingsButton,
   createSoundMixButton,
 } from './feedback-button';
 import { openDiscord } from './discord';
-import { DISCORD, DOOR, GEAR, GLOBE, PROGRAMME } from './icons';
+import { DISCORD, DOOR, GLOBE, PROGRAMME } from './icons';
 import { type Menu, createMenu } from './menu';
 import type { Prompts } from './prompts';
 import type { MenuHeard } from '../shared/menu-score';
@@ -17,9 +17,11 @@ import { MOON_AT_REST, type MoonState, createMoonClock } from './title-moon';
 import {
   createAutoAimToggle,
   createAutoFireToggle,
+  createForceLandscapeToggle,
   createFrameRateToggle,
   createHitSoundToggle,
-  createToggle,
+  createShowFpsToggle,
+  createCalmToggle,
 } from './toggle';
 import {
   SOUND_BUSES,
@@ -50,10 +52,12 @@ export interface TitleActions {
   toggleAutoFire(): void;
   toggleAutoAim(): void;
   toggleFullFrameRate(): void;
+  toggleShowFps(): void;
+  // Absent, the title has no Force landscape entry: the screen is not touched.
+  toggleForceLandscape?(): void;
   setPseudo(pseudo: string): void;
   controls(): void;
   chooseLocale(locale: Locale): void;
-  feedback?(): void;
   changelogOpened(): void;
   // Absent, the title has no Classement entry: the build reads no board.
   leaderboardOpened?(): void;
@@ -70,6 +74,8 @@ export interface TitleOptions {
   readonly autoFire: boolean;
   readonly autoAim: boolean;
   readonly fullFrameRate: boolean;
+  readonly showFps: boolean;
+  readonly forceLandscape: boolean;
   readonly pseudo: string;
 }
 
@@ -426,7 +432,7 @@ export function createTitle(
     PROGRAMME,
   );
   programme.classList.add('ui-title__programme');
-  const settings = createActionButton(t('Settings'), t('Calm mode, controls, language'), GEAR);
+  const settings = createSettingsButton(t('Calm mode, controls, language'));
   settings.classList.add('ui-title__settings');
   // In the desktop app, Quit shares the Settings' row: the column keeps its height.
   const quit = actions.quitApp === undefined ? null : createActionButton(t('Quit'), '', DOOR);
@@ -436,12 +442,7 @@ export function createTitle(
     settingsRow.append(settings, quit);
   }
 
-  const calm = createToggle(
-    t('Calm mode'),
-    t('No strobes, shakes or strong glows'),
-    t('On'),
-    t('Off'),
-  );
+  const calm = createCalmToggle();
   const stepVolume = (side: -1 | 1) => {
     actions.stepVolume(side);
   };
@@ -463,12 +464,14 @@ export function createTitle(
   const autoFire = createAutoFireToggle();
   const autoAim = createAutoAimToggle();
   const frameRate = createFrameRateToggle();
+  const showFps = createShowFpsToggle();
+  const landscape =
+    actions.toggleForceLandscape === undefined ? null : createForceLandscapeToggle();
   const pseudo = createPseudoSetting((typed) => {
     actions.setPseudo(typed);
   });
   const keys = createControlsButton();
   const language = createLanguageControl(locale());
-  const feedback = actions.feedback === undefined ? null : createFeedbackButton();
 
   const settingsBack = backRow();
 
@@ -548,14 +551,14 @@ export function createTitle(
       title: t('Settings'),
       items: [
         calm.button,
-        hitSound.button,
         autoFire.button,
         autoAim.button,
         frameRate.button,
+        showFps.button,
+        ...(landscape === null ? [] : [landscape.button]),
         keys,
         pseudo.row,
         language,
-        ...(feedback === null ? [] : [feedback]),
         soundMix,
         settingsBack,
       ],
@@ -563,7 +566,12 @@ export function createTitle(
     },
     sound: {
       title: t('Sound mix'),
-      items: [mixSound.element, ...SOUND_BUSES.map((bus) => buses[bus].element), soundBack],
+      items: [
+        mixSound.element,
+        ...SOUND_BUSES.map((bus) => buses[bus].element),
+        hitSound.button,
+        soundBack,
+      ],
       nav: el('nav', 'ui-menu'),
     },
   };
@@ -677,6 +685,12 @@ export function createTitle(
       },
     ],
     [
+      showFps.button,
+      () => {
+        actions.toggleShowFps();
+      },
+    ],
+    [
       keys,
       () => {
         actions.controls();
@@ -695,9 +709,9 @@ export function createTitle(
       },
     ],
   ]);
-  if (feedback !== null) {
-    activations.set(feedback, () => {
-      actions.feedback?.();
+  if (landscape !== null) {
+    activations.set(landscape.button, () => {
+      actions.toggleForceLandscape?.();
     });
   }
   if (quit !== null) {
@@ -927,6 +941,8 @@ export function createTitle(
       autoFire.set(options.autoFire);
       autoAim.set(options.autoAim);
       frameRate.set(options.fullFrameRate);
+      showFps.set(options.showFps);
+      landscape?.set(options.forceLandscape);
       pseudo.set(options.pseudo);
     },
     setVisits(count) {

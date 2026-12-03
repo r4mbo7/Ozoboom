@@ -144,54 +144,82 @@ export function createInvite(): Invite {
   };
 }
 
-// Online, where the next player joins: the room's code, and its link to copy and send.
+// Online, where the next player joins: one button holding the room's code, which copies its link.
+// Alone, it stands in the row of the buttons; once a friend joined, in the place of the next one.
 export interface RoomInvite {
+  // The place of the next player, with what came of the last copy.
   readonly element: HTMLElement;
-  readonly copy: HTMLButtonElement;
+  readonly button: HTMLButtonElement;
+  // Outside both, to stay selectable when the clipboard is not there.
+  readonly link: HTMLElement;
+  // What came of the last copy, empty before it.
+  readonly message: string;
   show(code: string, link: string): void;
-  // Copies the link, as the copy button does.
+  // Moves the button to the start of the row of the buttons, or of its place.
+  stand(home: HTMLElement): void;
+  // Copies the link, as the button does.
   invite(): void;
+  forget(): void;
 }
 
-export function createRoomInvite(): RoomInvite {
-  const element = el('div', 'ui-invite ui-invite--room');
-  const code = el('p', 'ui-invite__code');
+export function createRoomInvite(onMessage: () => void): RoomInvite {
+  const invitation = button('ui-button ui-invite-button', '');
+  const plus = el('span', 'ui-invite__plus', '+');
+  plus.setAttribute('aria-hidden', 'true');
+  const code = el('span', 'ui-invite__code');
+  invitation.append(plus, el('span', 'ui-invite__text', t('Invite a friend')), code);
   const link = el('p', 'ui-invite__link');
-  const copy = button('ui-button ui-invite__copy', t('Copy the link'));
-  copy.tabIndex = -1;
   const status = el('p', 'ui-invite__status');
   status.setAttribute('role', 'status');
-  const body = el('div', 'ui-invite__body');
-  body.append(el('p', 'ui-invite__text', t('Invite a friend')), code, link, copy, status);
-  element.append(el('span', 'ui-invite__plus', '+'), body);
+  const element = el('div', 'ui-room-invite');
+  element.append(invitation, status);
   let shown = '';
+  let message = '';
+
+  function say(text: string): void {
+    message = text;
+    setText(status, text);
+  }
 
   async function copyNow(): Promise<void> {
     if (await copyText(navigator.clipboard, shown)) {
-      setText(status, t('Link copied'));
+      say(t('Link copied'));
     } else {
       const range = document.createRange();
       range.selectNodeContents(link);
       const selection = window.getSelection();
       selection?.removeAllRanges();
       selection?.addRange(range);
-      setText(status, t('Link selected: copy it with Ctrl+C.'));
+      say(t('Link selected: copy it with Ctrl+C.'));
     }
+    onMessage();
   }
 
-  copy.addEventListener('click', () => {
+  function invite(): void {
     void copyNow();
-  });
+  }
+
+  invitation.addEventListener('click', invite);
   return {
     element,
-    copy,
+    button: invitation,
+    link,
+    get message() {
+      return message;
+    },
     show(nextCode, nextLink) {
       shown = nextLink;
       setText(code, nextCode);
       setText(link, nextLink);
     },
-    invite() {
-      void copyNow();
+    stand(home) {
+      if (invitation.parentElement !== home) {
+        home.prepend(invitation);
+      }
+    },
+    invite,
+    forget() {
+      say('');
     },
   };
 }

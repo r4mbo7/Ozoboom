@@ -32,6 +32,15 @@
   height: 100%;
 }
 
+/* Its help stands at the foot, where every screen's does, the rest in the middle of the room over it. */
+.ui-feedback:not([data-touch] *) {
+  padding-bottom: var(--ui-help-room);
+}
+
+.ui-feedback__view:not([data-touch] *) > :is(:first-child, .ui-hint) {
+  margin-top: auto;
+}
+
 .ui-feedback__header {
   display: flex;
   flex-direction: column;

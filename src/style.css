@@ -62,17 +62,15 @@
 
 * {
   box-sizing: border-box;
+  /* A double tap on a phone zooms the page, and over the stage no pinch can zoom it back out. Set on
+     every element: iOS Safari starts again from `auto` inside each scroller. */
+  touch-action: manipulation;
 }
 
 html,
 body {
   margin: 0;
   min-height: 100%;
-}
-
-/* A double tap on a phone zooms the page, and over the stage no pinch can zoom it back out. */
-html {
-  touch-action: manipulation;
 }
 
 body {

@@ -6,11 +6,13 @@ import {
   busLabel,
   createControlsButton,
   createFeedbackButton,
+  createSettingsButton,
   createSoundMixButton,
   toggleMuted,
 } from '../ui';
 import type { InputView, MatchSeat } from './match';
-import type { PauseItem, PauseScreen } from './pause';
+import type { PauseConfirmation, PauseItem, PauseScreen } from './pause';
+import type { SoundControl } from '../ui/volume';
 import type { Settings } from './settings';
 
 export interface TeamPause {
@@ -114,39 +116,15 @@ export function pausingPlayer(
   return (own ?? local[0])?.playerId ?? null;
 }
 
-export function pauseItems(settings: Settings, actions: PauseActions): PauseItem[] {
+// In the order of the title's Settings.
+function settingsRows(settings: Settings, actions: PauseActions): PauseItem[] {
   const { prefs } = settings;
   return [
-    { label: t('Resume'), activate: actions.resume },
     {
-      label: t('Sound mix'),
-      element: createSoundMixButton(),
-      opens: [
-        {
-          label: t('Sound'),
-          element: settings.soundControl.element,
-          activate() {
-            settings.setSound(toggleMuted(prefs));
-          },
-          adjust: settings.stepVolume,
-        },
-        ...SOUND_BUSES.map((bus): PauseItem => ({
-          label: busLabel(bus),
-          element: settings.busControls[bus].element,
-          activate() {
-            settings.setMix(bus, toggleMuted(prefs.mix[bus]));
-          },
-          adjust(side) {
-            settings.stepMix(bus, side);
-          },
-        })),
-      ],
-    },
-    {
-      label: t('Hit sound'),
-      element: settings.hitSoundToggle.button,
+      label: t('Calm mode'),
+      element: settings.calmToggle.button,
       activate() {
-        settings.setHitSound(!prefs.hitSound);
+        settings.setCalmMode(!prefs.calmMode);
       },
     },
     {
@@ -163,49 +141,103 @@ export function pauseItems(settings: Settings, actions: PauseActions): PauseItem
         settings.setAutoAim(!prefs.autoAim);
       },
     },
-    { label: t('Controls'), element: createControlsButton(), activate: actions.openControls },
-    { label: t('Your feedback'), element: createFeedbackButton(), activate: actions.openForm },
     {
-      label: t('Back to the lobby'),
-      shown: actions.leadsTeam,
-      confirm: lobbyConfirm(),
-      activate: actions.backToLobby,
+      label: t('Frame rate'),
+      element: settings.frameRateToggle.button,
+      activate() {
+        settings.setFullFrameRate(!prefs.fullFrameRate);
+      },
     },
     {
-      label: t('Quit the game'),
+      label: t('Show FPS'),
+      element: settings.showFpsToggle.button,
+      activate() {
+        settings.setShowFps(!prefs.showFps);
+      },
+    },
+    { label: t('Controls'), element: createControlsButton(), activate: actions.openControls },
+    { label: t('Your feedback'), element: createFeedbackButton(), activate: actions.openForm },
+    soundRow(settings, settings.soundControl),
+    { label: t('Sound mix'), element: createSoundMixButton(), opens: soundRows(settings) },
+  ];
+}
+
+function soundRow(settings: Settings, control: SoundControl): PauseItem {
+  return {
+    label: t('Sound'),
+    element: control.element,
+    activate() {
+      settings.setSound(toggleMuted(settings.prefs));
+    },
+    adjust: settings.stepVolume,
+  };
+}
+
+function soundRows(settings: Settings): PauseItem[] {
+  const { prefs } = settings;
+  return [
+    soundRow(settings, settings.mixSoundControl),
+    ...SOUND_BUSES.map((bus): PauseItem => ({
+      label: busLabel(bus),
+      element: settings.busControls[bus].element,
+      activate() {
+        settings.setMix(bus, toggleMuted(prefs.mix[bus]));
+      },
+      adjust(side) {
+        settings.stepMix(bus, side);
+      },
+    })),
+    {
+      label: t('Hit sound'),
+      element: settings.hitSoundToggle.button,
+      activate() {
+        settings.setHitSound(!prefs.hitSound);
+      },
+    },
+  ];
+}
+
+export function pauseItems(settings: Settings, actions: PauseActions): PauseItem[] {
+  return [
+    { label: t('Resume'), activate: actions.resume },
+    {
+      label: t('Settings'),
+      element: createSettingsButton(''),
+      opens: settingsRows(settings, actions),
+      columns: true,
+    },
+    {
+      label: t('Quit'),
       get confirm() {
-        return actions.online() ? quitOnlineConfirm() : quitConfirm();
+        return quitConfirm(actions);
       },
       activate: actions.quit,
     },
   ];
 }
 
-const quitConfirm = () =>
-  ({
+function quitConfirm(actions: PauseActions): PauseConfirmation {
+  const left = actions.online()
+    ? t('You leave the others behind: your character stands still and the set goes on without you.')
+    : t('Heading home before sunrise: the game ends here, with no score.');
+  const asked = {
     question: t('Leave the set?'),
-    text: t('Heading home before sunrise: the game ends here, with no score.'),
+    text: left,
     stay: t('Stay'),
     leave: t('Leave'),
-  }) as const;
-
-const lobbyConfirm = () =>
-  ({
-    question: t('Back to the lobby?'),
-    text: t('The set stops for the whole team, with no score: everyone can change character.'),
-    stay: t('Stay'),
-    leave: t('Back to the lobby'),
-  }) as const;
-
-const quitOnlineConfirm = () =>
-  ({
-    question: t('Leave the set?'),
-    text: t(
-      'You leave the others behind: your character stands still and the set goes on without you.',
-    ),
-    stay: t('Stay'),
-    leave: t('Leave'),
-  }) as const;
+  };
+  if (!actions.leadsTeam()) {
+    return asked;
+  }
+  const lobby = t(
+    'Back to the lobby: the set stops for the whole team, with no score, and everyone can change character.',
+  );
+  return {
+    ...asked,
+    text: `${left}\n\n${lobby}`,
+    instead: { label: t('Back to the lobby'), activate: actions.backToLobby },
+  };
+}
 
 const onlinePauseText = () =>
   ({

@@ -7,6 +7,7 @@ import { type ClassInfo, swatchPortrait } from './class-picker';
 import { type ClassPickerScreen, createClassPicker } from './class-screen';
 import { el, setFlag } from './dom';
 import { type EndScreen, createEnd } from './end';
+import { createFpsCounter } from './fps-counter';
 import { type Hud, createHud } from './hud';
 import { type LobbyScreen, createLobby } from './lobby';
 import { type MenuGrace, createMenuGrace } from './menu-grace';
@@ -59,10 +60,18 @@ export type {
 export {
   createControlsButton,
   createFeedbackButton,
+  createSettingsButton,
   createSoundMixButton,
 } from './feedback-button';
 export { type RemapScreen, openRemap } from './remap';
-export { createAutoAimToggle, createAutoFireToggle, createHitSoundToggle } from './toggle';
+export {
+  createAutoAimToggle,
+  createAutoFireToggle,
+  createCalmToggle,
+  createFrameRateToggle,
+  createHitSoundToggle,
+  createShowFpsToggle,
+} from './toggle';
 export {
   SOUND_BUSES,
   VOLUME_STEPS,
@@ -98,6 +107,11 @@ const notices = (): Readonly<Record<Notice, { title: string; text: string; glyph
     glyph: BROKEN_LINK,
   },
 });
+
+// A phone or a tablet, as the CSS that asks to turn the phone reads it.
+export function hasTouchScreen(): boolean {
+  return window.matchMedia('(pointer: coarse)').matches;
+}
 
 export function prefersCalmMode(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -216,6 +230,10 @@ export function createUi(
   const { title, programme, classPicker, stagePicker, lobby, notice, hud, end, upgrade } = screens;
   const menus = screenMenus(screens, grace, isCalm);
   const entry = createEntryOverlay(() => performance.now(), isCalm);
+  // Over the HUD, under whatever opens over the set.
+  const fpsCounter = createFpsCounter((element) => {
+    hud.element.after(element);
+  });
   container.append(
     hud.element,
     entry.element,
@@ -265,7 +283,7 @@ export function createUi(
     );
     const title = createTitle(
       prompts,
-      titleActions(callbacks, shown, options.actions, menuInput, feedback, () => {
+      titleActions(callbacks, shown, options.actions, menuInput, () => {
         showMenu('programme');
         programme.open();
       }),
@@ -347,7 +365,8 @@ export function createUi(
   function applyDevice(next: InputDevice): void {
     device = next;
     keysShown = prompts.version();
-    setFlag(root, 'touch', next === 'touch');
+    // Before its first touch, a phone shows no keys either: the hint would cover the Settings.
+    setFlag(root, 'touch', next === 'touch' || (next === 'none' && hasTouchScreen()));
     showDevice(screens, next);
   }
 
@@ -392,6 +411,9 @@ export function createUi(
       applyDevice(shownDevice);
       show('title');
       title.open('main');
+    },
+    setCalmMode(enabled) {
+      options.setCalmMode(enabled);
     },
     showVisits(count) {
       title.setVisits(count);
@@ -482,6 +504,7 @@ export function createUi(
       }
       lastContent = content;
       localPlayers = frame.players;
+      fpsCounter.show(frame.fps ?? null);
       const snapshot = frame.snapshot;
       if (snapshot.device !== device || keysShown !== prompts.version()) {
         applyDevice(snapshot.device);

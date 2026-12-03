@@ -1,6 +1,6 @@
 import { t } from '../shared/i18n';
 import { el, icon } from './dom';
-import { KEYBOARD, SPEAKER, SPEECH } from './icons';
+import { GEAR, KEYBOARD, SPEAKER, SPEECH } from './icons';
 
 export function createActionButton(
   label: string,
@@ -13,6 +13,10 @@ export function createActionButton(
   text.append(el('span', 'ui-action__label', label), el('span', 'ui-action__hint', hint));
   button.append(text, icon('ui-action__icon', svgBody));
   return button;
+}
+
+export function createSettingsButton(hint: string): HTMLButtonElement {
+  return createActionButton(t('Settings'), hint, GEAR);
 }
 
 // A touch screen has no keys to choose: the button only shows elsewhere.

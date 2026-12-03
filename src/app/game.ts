@@ -17,14 +17,15 @@ import { createFramePace } from '../render/frame-pace';
 import { NO_ARENA_GUIDE, arenaGuide } from './arena-guide';
 import type { GameEvent, GameMode } from '../shared/stats';
 import type { MenuHeard } from '../shared/menu-score';
-import { TICK_MS } from '../shared/tempo';
+import { TICK_MS, type Tempo } from '../shared/tempo';
 import { scoreOf } from '../sim/score';
 import { setOf, setTempo } from '../sim/lineup';
+import type { ReplayBeats } from '../sim/commands';
 import { parseJoinCode } from '../net/code';
 import { createLocalSource } from '../net/local';
-import type { CommandSource } from '../net/types';
+import type { CommandSource, Role } from '../net/types';
 import { GUEST_BUFFER_TICKS } from '../net/lockstep';
-import type { CameraFocus, Renderer } from '../render/types';
+import type { CameraFocus } from '../render/types';
 import type { PlayerSlot } from '../sim/initial-state';
 import { chill } from '../sim/chill';
 import type { PlayerId, SimState } from '../sim/state';
@@ -39,6 +40,7 @@ import {
   VOLUME_STEPS,
   createUi,
   openRemap,
+  hasTouchScreen,
   prefersCalmMode,
   showRendererUnavailable,
 } from '../ui';
@@ -66,9 +68,11 @@ import {
 } from './match';
 import { endingMs, endingTicks } from './ending';
 import { openAudioOnGesture } from './gesture';
+import { playsInFrame } from './forced-landscape';
 import { enterLandscapeFullscreen, fullscreenOnFirstTouch } from './fullscreen';
 import { createPauseScreen } from './pause';
 import { platformOf } from './platform';
+import { createLandscapeSetting, takeReturn } from './landscape-setting';
 import { loadPlayerPrefs } from './prefs';
 import { createSeats, openerOf, type LaunchedSeats } from './seats';
 import { type Settings, createSettings } from './settings';
@@ -91,7 +95,7 @@ import { stageCards } from '../ui/lobby-model';
 import type { EntryPoster, GameKind, UiCallbacks, UpgradeCue } from '../ui/types';
 import { showsStageChoice } from '../ui/teaser';
 import { createPrompts } from '../ui/prompts';
-import { statsSheetOf } from '../ui/stats-model';
+import { namedInTeam, statsSheetOf } from '../ui/stats-model';
 import { createStatsSheet } from '../ui/stats-sheet';
 import { chooseLocale } from './locale';
 import { startOrExplain } from './renderer-start';
@@ -99,7 +103,8 @@ import { createStillness } from './stillness';
 import { createWeaponScenes } from './weapon-scenes';
 import { downloadJson } from './download';
 import { type RecordedGame, type Recorder, type Recording, createRecorder } from './recording';
-import { createResumeBeat } from './resume-beat';
+import { onlinePickBeats } from './pick-lead';
+import { type BeatStep, createResumeBeat, hostWentOn, stepOnBeat } from './resume-beat';
 import { createEntryClock, stageEntry } from './stage-entry';
 import { TUTORIAL } from '../data/tutorial';
 
@@ -260,7 +265,10 @@ export async function startGame(
   const stats = createGameStats(sendEvent);
   renderer.setOptions({ focus: match.focus });
   const weaponScenes = createWeaponScenes(content, renderer);
-  const settings = createSettings(browserStorage, prefs, applySound);
+  const settings = createSettings(browserStorage, prefs, applySound, (calmMode) => {
+    renderer.setOptions({ calmMode });
+    ui.setCalmMode(calmMode);
+  });
   const dialogs = createDialogs(navigatorGamepads);
   const portraits = createPortraits(
     content.classes,
@@ -276,7 +284,7 @@ export async function startGame(
     root,
     {
       ...gameCallbacks(),
-      ...settingsCallbacks(settings, renderer, { openForm, openControls }),
+      ...settingsCallbacks(settings, { openForm, openControls }),
       onChangelogOpened() {
         seeChangelog(browserStorage, latestRelease);
       },
@@ -300,6 +308,18 @@ export async function startGame(
             },
           }),
       ...(platform.quit === undefined ? {} : { onQuitApp: platform.quit }),
+      // The desktop app's bridge is on its page, not on a frame of it, and the choice has to outlive a reload.
+      ...(platform.quit === undefined && hasTouchScreen() && browserStorage() !== null
+        ? {
+            onToggleForceLandscape: createLandscapeSetting({
+              settings,
+              storage: browserStorage,
+              tab: tabStorage,
+              page: window,
+              stageChosen: () => (screen === 'stage' ? stageId : null),
+            }),
+          }
+        : {}),
       ...menuCallbacks(),
       ...choiceCallbacks({
         seats,
@@ -384,7 +404,11 @@ export async function startGame(
     const sheet =
       player === undefined
         ? null
-        : statsSheetOf(player, content, setTempo(setOf(content, state.setId)).ticksPerBeat);
+        : statsSheetOf(
+            namedInTeam(player, state.players.length > 1),
+            content,
+            setTempo(setOf(content, state.setId)).ticksPerBeat,
+          );
     if (sheet === null) {
       return null;
     }
@@ -502,6 +526,8 @@ export async function startGame(
       autoFire: prefs.autoFire,
       autoAim: prefs.autoAim,
       fullFrameRate: prefs.fullFrameRate,
+      showFps: prefs.showFps,
+      forceLandscape: prefs.forceLandscape,
       pseudo: prefs.pseudo,
       device: view.merged.device,
     });
@@ -801,6 +827,19 @@ export async function startGame(
     online.open();
   }
 
+  function stageTempo(): Tempo {
+    return setTempo(setOf(content, match.session.state.setId));
+  }
+
+  function onlineReplayBeats(role: Role): ReplayBeats {
+    return onlinePickBeats(audio, {
+      role,
+      roundTripMs: online.roundTripMs,
+      pending: match.source.pending,
+      beatSeconds: beatSeconds(stageTempo()),
+    });
+  }
+
   function startOnline(started: OnlineMatch): void {
     void audio.start();
     onlineLobby = false;
@@ -811,7 +850,15 @@ export async function startGame(
     interruption = null;
     lobbySeats = null;
     toast.clear();
-    setMatch(onlineMatchOf(started, content, () => prefs, recorded));
+    setMatch(
+      onlineMatchOf(
+        started,
+        content,
+        () => prefs,
+        recorded,
+        () => onlineReplayBeats(started.role),
+      ),
+    );
     pause.dismiss();
     beginGame(started.start.trackId, started.role === 'host' ? 'online' : null);
     // A tab already in the background when the set starts sees no visibilitychange.
@@ -951,6 +998,7 @@ export async function startGame(
       devices: [...view.devices].map(([device, own]) => ({ device, snapshot: own })),
       menuPosition: screen === 'title' ? (audio.menuPosition() ?? silentMenuPosition()) : null,
       toScreen: (point) => renderer.worldToScreen(point),
+      fps: prefs.showFps && screen === 'game' ? fps.recent() : null,
     };
   }
 
@@ -991,12 +1039,9 @@ export async function startGame(
       if (rush > 0) {
         return;
       }
-      if (resumeBeat.sync(match.session.state) !== null) {
+      if (onBeat() === 'waits') {
         return false;
       }
-      stepOnce();
-      // The step that answered the cards sets that beat before they fly, for them to land on it.
-      resumeBeat.sync(match.session.state);
       if (probe?.afterStep() === true) {
         match.frame({ devices: hub.poll(), merged: hub.merged() });
       }
@@ -1010,17 +1055,33 @@ export async function startGame(
       return false;
     }
     // Online, a test's player plays after every step too: each peer changes its state at the same tick.
-    if (!stepOnce()) {
+    if (onBeat() !== 'stepped') {
       return false;
     }
     probe?.afterStep();
     while (catchUp > 0 && match.source.pending > GUEST_BUFFER_TICKS && playing()) {
       catchUp -= 1;
-      if (!stepOnce()) {
+      if (onBeat() !== 'stepped') {
         break;
       }
       probe?.afterStep();
     }
+  }
+
+  function currentState(): SimState {
+    return match.session.state;
+  }
+
+  function followsHost(): boolean {
+    return hostWentOn(onlineMatch?.role ?? null, match.source.pending, stageTempo().ticksPerBeat);
+  }
+
+  function beatResumed(line: number): void {
+    probe?.resumed({ line, at: performance.now() });
+  }
+
+  function onBeat(): BeatStep {
+    return stepOnBeat(resumeBeat, currentState, stepOnce, followsHost, beatResumed);
   }
 
   function playing(): boolean {
@@ -1204,15 +1265,23 @@ export async function startGame(
   });
   // The title's ambience starts as soon as the browser allows it, instead of waiting for the set.
   const audioGate = openAudioOnGesture(window, () => audio.start());
-  fullscreenOnFirstTouch(window, enterLandscapeFullscreen);
+  if (!playsInFrame(window)) {
+    fullscreenOnFirstTouch(window, enterLandscapeFullscreen);
+  }
   loop.start();
 
+  // A room's link stays in the address after its room is left.
   const linked = parseJoinCode(window.location.hash);
-  if (linked !== null) {
+  const back = takeReturn(tabStorage);
+  if (back === 'stage') {
+    openStart();
+  } else if (back === null && linked !== null) {
     openOnline();
     online.joinRoom(linked);
   }
 }
+
+const tabStorage = () => window.sessionStorage;
 
 function heardLevel({ volume, muted }: SoundLevel): number {
   return muted ? 0 : volume / VOLUME_STEPS;
@@ -1220,7 +1289,6 @@ function heardLevel({ volume, muted }: SoundLevel): number {
 
 function settingsCallbacks(
   settings: Settings,
-  renderer: Pick<Renderer, 'setOptions'>,
   open: { readonly openForm: () => void; readonly openControls: () => void },
 ): Pick<
   UiCallbacks,
@@ -1232,6 +1300,7 @@ function settingsCallbacks(
   | 'onToggleAutoFire'
   | 'onToggleAutoAim'
   | 'onToggleFullFrameRate'
+  | 'onToggleShowFps'
   | 'onSetPseudo'
   | 'onChooseLocale'
   | 'onFeedback'
@@ -1239,10 +1308,7 @@ function settingsCallbacks(
 > {
   const { prefs } = settings;
   return {
-    onToggleCalmMode(enabled) {
-      settings.remember('calmMode', enabled);
-      renderer.setOptions({ calmMode: enabled });
-    },
+    onToggleCalmMode: settings.setCalmMode,
     onToggleMute(muted) {
       settings.setSound({ volume: prefs.volume, muted });
     },
@@ -1254,6 +1320,7 @@ function settingsCallbacks(
     onToggleAutoFire: settings.setAutoFire,
     onToggleAutoAim: settings.setAutoAim,
     onToggleFullFrameRate: settings.setFullFrameRate,
+    onToggleShowFps: settings.setShowFps,
     onSetPseudo(pseudo) {
       settings.remember('pseudo', pseudo);
     },
@@ -1268,6 +1335,7 @@ function onlineMatchOf(
   content: GameContent,
   assist: () => Assist,
   recorded: (source: CommandSource, start: MatchStart) => CommandSource,
+  replayBeats: () => ReplayBeats,
 ): Match {
   const { seed, setId, players, endless = false, festival = false } = started.start;
   return createMatch({
@@ -1281,6 +1349,7 @@ function onlineMatchOf(
     source: recorded(started.source, { seed, setId, endless, festival, players }),
     focus: { kind: 'player', playerId: started.localPlayer },
     assist,
+    replayBeats,
   });
 }
 
