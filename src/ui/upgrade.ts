@@ -1025,6 +1025,10 @@ export function createUpgradeOverlay(host: UpgradeHost): UpgradeOverlay {
   let later: Later[] = [];
   let lit: HTMLElement[] = [];
   let closesAt: number | null = null;
+  // Leaving until the beat the game waits for: the game may go on before it, and the overlay with it.
+  let onBeat = false;
+  // The chosen cards on their way to the HUD, each landing at its time.
+  let flying: { at: number; spot: HTMLElement }[] = [];
   let heldUntil = Number.NEGATIVE_INFINITY;
 
   function panelOf(playerId: PlayerId): Panel {
@@ -1042,6 +1046,7 @@ export function createUpgradeOverlay(host: UpgradeHost): UpgradeOverlay {
     element.inert = false;
     delete element.dataset.leaving;
     closesAt = null;
+    onBeat = false;
     picked.clear();
     for (const panel of panels.values()) {
       panel.reset();
@@ -1051,6 +1056,7 @@ export function createUpgradeOverlay(host: UpgradeHost): UpgradeOverlay {
   function hide(): void {
     shut();
     later = [];
+    flying = [];
     heldUntil = Number.NEGATIVE_INFINITY;
     for (const spot of lit) {
       delete spot.dataset.landed;
@@ -1071,6 +1077,15 @@ export function createUpgradeOverlay(host: UpgradeHost): UpgradeOverlay {
         lit = lit.filter((other) => other !== spot);
       },
     });
+  }
+
+  // Every card due lands, or every one still flying when the game goes on before its beat.
+  function landDue(now: number, beatMs: number, all: boolean): void {
+    const due = flying.filter((entry) => all || entry.at <= now);
+    flying = flying.filter((entry) => !due.includes(entry));
+    for (const entry of due) {
+      land(entry.spot, all ? now : entry.at, beatMs);
+    }
   }
 
   // When the game waits for the beat it resumes on, the veil lifts until then and the last card lands
@@ -1112,13 +1127,9 @@ export function createUpgradeOverlay(host: UpgradeHost): UpgradeOverlay {
       setVar(button, '--fly-wait', `${delay.toFixed(0)}ms`);
       setVar(button, '--fly-time', `${flight.toFixed(0)}ms`);
       button.dataset.flying = '';
-      later.push({
-        at: now + delay + flight,
-        run() {
-          land(spot, now + delay + flight, beatMs);
-        },
-      });
+      flying.push({ at: now + delay + flight, spot });
     });
+    onBeat = span > 0;
     // The last card lands on the beat when the game waits for one.
     closesAt = now + (span > 0 ? span : (flights.length - 1) * stagger + flight);
   }
@@ -1157,13 +1168,16 @@ export function createUpgradeOverlay(host: UpgradeHost): UpgradeOverlay {
       setVar(element, '--beat', beat);
       setVar(effects, '--beat', beat);
       later = runDue(later, now);
+      // An output clock that stops on a phone never reaches the beat: the game goes on without it.
+      const goneOn = onBeat && (frame.resumesAt ?? null) === null;
+      landDue(now, beatMs, goneOn);
 
       if (state.events.some((event) => event.type === 'relicOffered')) {
         heldUntil = now + RELIC_HOLD_BEATS * beatMs;
       }
       const offers =
         state.status === 'choosingUpgrade' && now >= heldUntil ? state.pendingUpgrades : [];
-      if (closesAt !== null && (offers.length > 0 || now >= closesAt)) {
+      if (closesAt !== null && (offers.length > 0 || now >= closesAt || goneOn)) {
         shut();
       }
       // A frame without players of its own still drives the one offer there is.

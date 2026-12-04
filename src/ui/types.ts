@@ -27,6 +27,8 @@ export interface UiFrame {
   resumesAt?: number | null;
   // The entry the run opens on, a bar past its landing; absent or null otherwise.
   entry?: EntryPoster | null;
+  // Online, a guest whose link is cut: the set stands still under a veil. Absent means not cut.
+  cut?: boolean;
   // The frames drawn in the last second, for the corner counter; absent or null while it does not show.
   fps?: number | null;
 }
@@ -304,6 +306,8 @@ export interface Ui {
   // `best`: this device's record for the night before the game, null for the first game.
   showEnd(state: SimState, session: EndSession | undefined, best: number | null): void;
   setBoardLine(line: BoardLine | null): void;
+  // The share of all verified runs the run's score stands in, as a percent; null shows nothing.
+  setBoardTop(top: number | null): void;
   update(state: SimState, frame: UiFrame, content: GameContent): void;
   destroy(): void;
 }

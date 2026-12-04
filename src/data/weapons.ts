@@ -180,7 +180,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
   },
   {
     id: 'frisbees-en-passes',
-    name: 'Frisbee Passes',
+    name: 'Comet Frisbee',
     description: 'It flies farther and faster, then returns to heal an ally.',
     roles: ['hitFar', 'heal'],
     evolvedFrom: 'frisbee',
@@ -237,7 +237,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
   },
   {
     id: 'monocycle-reparateur',
-    name: 'Repair Unicycle',
+    name: 'Turbo Unicycle',
     description: 'You ride faster; your trail slows more and heals better.',
     roles: ['slow', 'heal'],
     evolvedFrom: 'monocycle',

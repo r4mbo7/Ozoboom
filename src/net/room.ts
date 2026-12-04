@@ -49,6 +49,9 @@ export interface Room {
   // Host only, once started: takes the team back to the room, without those who left the game.
   // A guest hears of it as a change of the room.
   reopen(): void;
+  // Host only, once started: the seat of `away`, whose channel closed, comes back with `peer`, the
+  // channel the game took it back on.
+  comeBack(away: PeerId, peer: PeerId): void;
   onChange(listener: (seats: readonly Seat[]) => void): () => void;
   // Guest only.
   onRefused(listener: (reason: RefusalReason, hostVersion: string) => void): () => void;
@@ -65,6 +68,8 @@ export interface SeatChange {
 function unready(seat: Seat): Seat {
   return { playerId: seat.playerId, peer: seat.peer, name: seat.name, classId: seat.classId };
 }
+
+const bySeat = (a: Seat, b: Seat): number => a.playerId - b.playerId;
 
 function playerSlot(seat: Seat): PlayerSlot {
   return {
@@ -123,6 +128,8 @@ export function createRoom(transport: Transport, role: Role, profile: RoomProfil
         ]
       : [];
   let started = false;
+  // During a game, the seats of guests whose channel closed: one that opens again takes its seat back.
+  const away = new Map<PeerId, Seat>();
   let setId: string | null = role === 'host' ? (profile.setId ?? null) : null;
   let endless = role === 'host' && profile.endless === true;
   let festival = role === 'host' && profile.festival === true;
@@ -194,13 +201,16 @@ export function createRoom(transport: Transport, role: Role, profile: RoomProfil
     });
   };
 
-  // During a game the others hear nothing: the seat is gone from the next one.
+  // During a game the others hear nothing: the seat is gone from the next one, unless it comes back.
   const release = (peer: PeerId): void => {
-    if (!seats.some((seat) => seat.peer === peer)) {
+    const seat = seats.find((one) => one.peer === peer);
+    if (seat === undefined) {
       return;
     }
-    seats = seats.filter((seat) => seat.peer !== peer);
-    if (!started) {
+    seats = seats.filter((one) => one.peer !== peer);
+    if (started) {
+      away.set(peer, seat);
+    } else {
       // Alone, the host waits for a friend on the characters, its pick unlocked.
       if (seats.length < 2) {
         backToCharacters();
@@ -232,7 +242,7 @@ export function createRoom(transport: Transport, role: Role, profile: RoomProfil
               name: trimPlayerName(message.name),
               classId: freeClassId(profile.classIds, takenClasses(), message.classId),
             },
-          ].sort((a, b) => a.playerId - b.playerId);
+          ].sort(bySeat);
           // A friend who arrives on the stages picks their character with everyone.
           if (screen === 'stage') {
             backToCharacters();
@@ -387,8 +397,16 @@ export function createRoom(transport: Transport, role: Role, profile: RoomProfil
         throw new Error('the room is already open');
       }
       started = false;
+      away.clear();
       backToCharacters();
       publish();
+    },
+    comeBack(left, peer) {
+      const seat = away.get(left);
+      if (role === 'host' && started && seat !== undefined) {
+        away.delete(left);
+        seats = [...seats, { ...seat, peer }].sort(bySeat);
+      }
     },
     onChange(listener) {
       changeListeners.add(listener);

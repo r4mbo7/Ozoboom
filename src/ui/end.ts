@@ -34,6 +34,7 @@ export interface EndScreen {
   ): void;
   setDevice(device: InputDevice): void;
   setBoardLine(line: BoardLine | null): void;
+  setBoardTop(top: number | null): void;
 }
 
 export type { Ending } from './end-parts';
@@ -123,7 +124,8 @@ export function createEnd(
   score.append(el('span', 'ui-end__score-label', t('Score')), scoreValue, opens);
   const record = el('span', 'ui-end__record');
   const board = FULL_BOARD_LINE.create?.(onBoardName) ?? null;
-  // The score's pill also holds what acts on the score: « Partager », its form, then the rank.
+  // The score's pill also holds what acts on the score: « Partager », its form, then the rank; from
+  // the top 50 % up, a medal at its right says its top among every verified run.
   const pill = el('div', 'ui-end__pill');
   pill.append(score, ...(board === null ? [] : [board.element]));
   const cards = el('ul', 'ui-end__cards');
@@ -305,6 +307,7 @@ export function createEnd(
       details.replaceChildren(...(part === undefined ? [] : [part.details]));
       details.hidden = part === undefined;
       board?.set(null);
+      board?.setTop(null);
       setFlag(pill, 'arrive', false);
       const breakdown = scoreBreakdown(state);
       fillScore(breakdown.total, best);
@@ -346,6 +349,9 @@ export function createEnd(
     setBoardLine(line) {
       board?.set(line);
       settle(items[menu.index] ?? score);
+    },
+    setBoardTop(top) {
+      board?.setTop(top);
     },
   };
 }

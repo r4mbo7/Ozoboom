@@ -7,6 +7,7 @@ import { type ClassInfo, swatchPortrait } from './class-picker';
 import { type ClassPickerScreen, createClassPicker } from './class-screen';
 import { el, setFlag } from './dom';
 import { type EndScreen, createEnd } from './end';
+import { createCutVeil } from './cut-veil';
 import { createFpsCounter } from './fps-counter';
 import { type Hud, createHud } from './hud';
 import { type LobbyScreen, createLobby } from './lobby';
@@ -230,6 +231,7 @@ export function createUi(
   const { title, programme, classPicker, stagePicker, lobby, notice, hud, end, upgrade } = screens;
   const menus = screenMenus(screens, grace, isCalm);
   const entry = createEntryOverlay(() => performance.now(), isCalm);
+  const cutVeil = createCutVeil();
   // Over the HUD, under whatever opens over the set.
   const fpsCounter = createFpsCounter((element) => {
     hud.element.after(element);
@@ -239,6 +241,7 @@ export function createUi(
     entry.element,
     upgrade.element,
     upgrade.effects,
+    cutVeil.element,
     end.element,
     title.element,
     programme.element,
@@ -469,6 +472,9 @@ export function createUi(
     setBoardLine(line) {
       end.setBoardLine(line);
     },
+    setBoardTop(top) {
+      end.setBoardTop(top);
+    },
     showEnd(state, session, best) {
       end.show(state, lastContent, session, best, lostWithoutMove(state, unmoved));
       sun.fix(state.status === 'won' ? 'jour' : 'nuit');
@@ -511,6 +517,7 @@ export function createUi(
       }
       const edges = menuInput.edges(snapshot.menu, snapshot.gameplay.move);
       const screen = shown.current();
+      cutVeil.show(screen === 'game' && frame.cut === true);
       if (screen !== 'game') {
         menus[screen](edges, frame);
         return;

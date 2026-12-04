@@ -7696,6 +7696,12 @@ button.ui-landscape {
 
 /* The score reads as a button, like the ones at the bottom, and says what it opens. */
 .ui-end__pill {
+  /* The medal of the top hangs at its right (#383). */
+  --medal: 104px;
+  --medal-gap: 48px;
+  --medal-top: 6px;
+
+  position: relative;
   display: inline-grid;
   grid-template-columns: auto auto;
   align-items: center;
@@ -7715,7 +7721,8 @@ button.ui-landscape {
   border-radius: var(--ui-radius);
 }
 
-.ui-end__pill:not(:has(.ui-end__board-share:not([hidden]), .ui-end__board-rank:not([hidden]))) {
+.ui-end__pill:not(:has(.ui-end__board-share:not([hidden]), .ui-end__board-rank:not([hidden]))),
+.ui-end__pill:has(.ui-end__board-top:not([hidden])) {
   padding-inline-end: 0;
 }
 
@@ -7820,7 +7827,7 @@ button.ui-landscape {
   animation: ui-end-record 420ms cubic-bezier(0.2, 1.6, 0.4, 1) calc(var(--drop) + 300ms) backwards;
 }
 
-/* In the score's pill, after « Détail »: the « Partager » chip, which grows the pill into the
+/* In the score's pill, after « Détail »: the score's top among every verified run, the « Partager » chip, which grows the pill into the
    pseudo's form on a second row, then the rank of the day in the chip's place. */
 .ui-end__board:not([hidden]) {
   display: contents;
@@ -7892,6 +7899,112 @@ button.ui-landscape {
   border: 1px solid color-mix(in srgb, var(--or) 55%, transparent);
   background: color-mix(in srgb, var(--or) 16%, transparent);
   color: var(--ui-or);
+}
+
+/* The top of every verified run, a medal of sacred geometry beside the score's pill: the pill stays
+   centred on the cards, and « Partager », then the rank, sit on the medal's lower edge. */
+.ui-end__board-top {
+  position: absolute;
+  top: var(--medal-top);
+  left: calc(100% + var(--medal-gap));
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  width: var(--medal);
+  height: var(--medal);
+  margin: 0;
+  border: 2px solid var(--or);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 26%,
+    color-mix(in srgb, var(--or) 42%, var(--ui-panel)),
+    color-mix(in srgb, var(--or) 10%, var(--ui-panel)) 62%,
+    var(--ui-panel)
+  );
+  box-shadow:
+    0 0 0 5px var(--ui-panel),
+    0 0 0 6px color-mix(in srgb, var(--or) 45%, transparent),
+    0 0 calc(34px * var(--ui-halo)) color-mix(in srgb, var(--or) 40%, transparent),
+    inset 0 0 14px color-mix(in srgb, var(--or) 30%, transparent);
+  color: var(--ui-or);
+  line-height: 1;
+}
+
+/* Its rays: a ring of ticks around the medal. */
+.ui-end__board-top::before {
+  --ray: calc(var(--medal) / 2 + 10px);
+
+  position: absolute;
+  inset: -16px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    color-mix(in srgb, var(--or) 55%, transparent) 0deg 2deg,
+    transparent 2deg 15deg
+  );
+  content: '';
+  mask: radial-gradient(
+    circle,
+    transparent var(--ray),
+    #000 calc(var(--ray) + 1px),
+    #000 calc(var(--ray) + 5px),
+    transparent calc(var(--ray) + 6px)
+  );
+}
+
+.ui-end__board-top-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.ui-end__board-top-percent {
+  font-size: 30px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 calc(12px * var(--ui-halo)) color-mix(in srgb, var(--or) 50%, transparent);
+}
+
+.ui-end__board-top-of {
+  margin-top: 2px;
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* The medal waits for the count, as « Partager ». */
+.ui-end[data-tally='counting'] .ui-end__board-top {
+  display: none;
+}
+
+/* Centred under the medal, clear of its rays. `transform`, not `translate`: « Partager »'s entrance
+   animates `translate`. */
+.ui-end__pill:has(.ui-end__board-top:not([hidden])) :is(.ui-end__board-share, .ui-end__board-rank) {
+  position: absolute;
+  top: calc(var(--medal-top) + var(--medal) + 18px);
+  left: calc(100% + var(--medal-gap) + var(--medal) / 2);
+  transform: translateX(-50%);
+  box-shadow: var(--ui-lift);
+}
+
+.ui-end__pill:has(.ui-end__board-top:not([hidden])) .ui-end__board-share {
+  background: var(--turquoise);
+  color: var(--ui-ink);
+  font-weight: 800;
+}
+
+.ui-end__pill:has(.ui-end__board-top:not([hidden])) .ui-end__board-rank {
+  flex-direction: column;
+  gap: 2px;
+  padding-block: 6px;
+  border-radius: var(--ui-radius);
+  background: color-mix(in srgb, var(--or) 22%, var(--ui-panel));
+}
+
+/* On two lines, the rank needs no dot between them. */
+.ui-end__pill:has(.ui-end__board-top:not([hidden])) .ui-end__board-pending::before {
+  content: none;
 }
 
 .ui-end__board-pending {
@@ -10440,6 +10553,15 @@ button.ui-landscape {
   place-items: center;
 }
 
+/* Online, a guest whose link is cut: one line over the set that stands still, no button. */
+.ui-cut__text {
+  max-width: 520px;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+}
+
 .ui-notice__detail {
   padding: 8px 18px;
   border: 1px solid var(--ui-line);
@@ -12098,6 +12220,24 @@ button.ui-landscape {
   .ui-end__chip {
     padding: 3px 10px;
     font-size: 13px;
+  }
+
+  .ui-end__pill {
+    --medal: 64px;
+    --medal-gap: 24px;
+    --medal-top: -2px;
+  }
+
+  .ui-end__board-top-label {
+    font-size: 8px;
+  }
+
+  .ui-end__board-top-percent {
+    font-size: 19px;
+  }
+
+  .ui-end__board-top-of {
+    font-size: 7px;
   }
 
   .ui-end__board-ask {

@@ -26,6 +26,8 @@ export interface BoardEntryEnv {
   keepPseudo(pseudo: string): void;
   online(): boolean;
   show(line: BoardLine | null): void;
+  // The share of all verified runs the run's score stands in, as a percent; null shows nothing.
+  showTop(top: number | null): void;
 }
 
 // Only a classic solo run of a deployed game is ranked: one player, offline of a room, no

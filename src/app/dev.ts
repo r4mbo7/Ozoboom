@@ -701,6 +701,10 @@ export interface OnlineProbe {
   readonly pending: number;
   readonly roundTripMs: number | null;
   readonly connectMs: number | null;
+  // The veil of a guest whose link is cut is shown.
+  readonly cut: boolean;
+  // Stalls this page's link `ms`, then delivers what it held back.
+  cutLink(ms: number): void;
 }
 
 // The page time of a beat line the game waited for after a card choice, and of the step past it.

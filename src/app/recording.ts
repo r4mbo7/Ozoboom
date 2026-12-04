@@ -54,6 +54,9 @@ export function createRecorder(source: CommandSource, game: RecordedGame): Recor
       stepped(state) {
         source.stepped(state);
       },
+      resumed() {
+        source.resumed();
+      },
       get pending() {
         return source.pending;
       },
@@ -92,6 +95,7 @@ export function createReplaySource(
         ended(state);
       }
     },
+    resumed: () => undefined,
     get pending() {
       return steps.length - played;
     },

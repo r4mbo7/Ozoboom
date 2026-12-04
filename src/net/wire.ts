@@ -1,5 +1,5 @@
 import { isOneOf, isRecord } from '../shared/guards';
-import { flag, integer, list, oneOf, record, text } from '../shared/readers';
+import { finite, flag, integer, list, oneOf, record, text } from '../shared/readers';
 import { clamp } from '../shared/scalar';
 import { EMOTES, REPLAY_BEATS, type PlayerAction, type PlayerCommand } from '../sim/commands';
 import type { PlayerSlot } from '../sim/initial-state';
@@ -252,6 +252,7 @@ export function encodeMessage(message: NetMessage): string | Uint8Array {
     }
     writer.u8(FRAME);
     writer.varint(message.tick);
+    writer.varint(count(message.wait));
     writer.u8(message.commands.length);
     message.commands.forEach((command) => {
       writeCommand(writer, command);
@@ -280,11 +281,12 @@ export function decodeMessage(data: unknown): NetMessage {
   if (kind === COMMAND) {
     message = { type: 'command', tick, command: readCommand(reader) };
   } else if (kind === FRAME) {
+    const wait = reader.varint();
     const commands: PlayerCommand[] = [];
     for (let count = reader.u8(); count > 0; count--) {
       commands.push(readCommand(reader));
     }
-    message = { type: 'frame', tick, commands };
+    message = { type: 'frame', tick, wait, commands };
   } else {
     throw new RangeError(`unknown message ${String(kind)}`);
   }
@@ -336,10 +338,27 @@ function readText(message: unknown): NetMessage {
         ...(message.endless === undefined ? {} : { endless: flag(message.endless) }),
         ...(message.festival === undefined ? {} : { festival: flag(message.festival) }),
       };
+    case 'token':
+      return { type: 'token', token: text(message.token) };
+    case 'rejoin':
+      return { type: 'rejoin', token: text(message.token), received: tick(message.received) };
     case 'hash':
       return { type: 'hash', tick: tick(message.tick), hash: text(message.hash) };
     case 'desync':
       return { type: 'desync', tick: tick(message.tick) };
+    case 'ping':
+      return {
+        type: 'ping',
+        sent: finite(message.sent),
+        ...(message.oneWay === undefined ? {} : { oneWay: span(message.oneWay) }),
+      };
+    case 'pong':
+      return {
+        type: 'pong',
+        sent: finite(message.sent),
+        at: finite(message.at),
+        delay: span(message.delay),
+      };
     case 'bye':
       return { type: 'bye' };
     default:
@@ -368,11 +387,26 @@ export function readSlot(value: unknown): PlayerSlot {
 }
 
 function tick(value: unknown): number {
-  const count = integer(value);
-  if (count < 0) {
-    throw new RangeError(`negative tick ${String(count)}`);
+  const ticks = integer(value);
+  if (ticks < 0) {
+    throw new RangeError(`negative tick ${String(ticks)}`);
   }
-  return count;
+  return ticks;
+}
+
+function count(value: number): number {
+  if (!Number.isInteger(value) || value < 0) {
+    throw new RangeError(`not a count: ${String(value)}`);
+  }
+  return value;
+}
+
+function span(value: unknown): number {
+  const ms = finite(value);
+  if (ms < 0) {
+    throw new RangeError(`negative duration ${String(ms)}`);
+  }
+  return ms;
 }
 
 // Online, every command enters the sim in this form, the host's own included.

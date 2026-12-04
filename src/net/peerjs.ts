@@ -16,6 +16,8 @@ export type PeerTransportOptions = (
 };
 
 const DEFAULT_CONNECT_TIMEOUT_MS = 15_000;
+// A link that dropped is tried again this often: the broker first, then the channel to the host.
+const RETRY_MS = 1000;
 
 function parsePeerServer(server: string | undefined): PeerOptions {
   if (server === undefined || server === '') {
@@ -48,6 +50,9 @@ function describeError(context: string, error: unknown): Error {
 export interface PeerTransport extends Transport {
   // Smallest recent round trip from getStats; null when there is no peer or the browser reports none.
   roundTripMs(): Promise<number | null>;
+  // For tests: nothing goes out or comes in for `ms`, then all of it does, in order, as a channel
+  // that stalled and came back delivers it.
+  cut(ms: number): void;
 }
 
 export async function createPeerTransport(options: PeerTransportOptions): Promise<PeerTransport> {
@@ -63,8 +68,13 @@ export async function createPeerTransport(options: PeerTransportOptions): Promis
   const connections = new Map<PeerId, DataConnection>();
   const messageListeners = new Set<(from: PeerId, message: NetMessage) => void>();
   const peerListeners = new Set<(peer: PeerId, change: 'joined' | 'left') => void>();
+  const hostId = hostPeerId(options.code);
+  const heldBack: (() => void)[] = [];
+  let cutting = false;
   let closed = false;
   let ready = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let reopening: DataConnection | null = null;
 
   const fail = (context: string, error: unknown): void => {
     if (ready && !closed) {
@@ -72,11 +82,16 @@ export async function createPeerTransport(options: PeerTransportOptions): Promis
     }
   };
 
-  // On the host, one guest's fault drops only that guest: its close emits 'left'.
+  // A channel that fails closes: its close emits 'left', and a guest opens a new one.
+  const drop = (connection: DataConnection, context: string, error: unknown): void => {
+    console.warn(describeError(context, error).message);
+    connection.close();
+  };
+
+  // On the host, a guest's bad message drops only that guest; a guest cannot play on its host's.
   const fault = (connection: DataConnection, context: string, error: unknown): void => {
     if (options.role === 'host') {
-      console.warn(describeError(context, error).message);
-      connection.close();
+      drop(connection, context, error);
     } else {
       fail(context, error);
     }
@@ -90,19 +105,16 @@ export async function createPeerTransport(options: PeerTransportOptions): Promis
   const attach = (connection: DataConnection): void => {
     const remote = connection.peer;
     connection.on('data', (data) => {
-      let message: NetMessage;
-      try {
-        message = decodeMessage(data);
-      } catch (error) {
-        fault(connection, `malformed message from ${remote}`, error);
+      if (cutting) {
+        heldBack.push(() => {
+          receive(connection, remote, data);
+        });
         return;
       }
-      for (const listener of [...messageListeners]) {
-        listener(remote, message);
-      }
+      receive(connection, remote, data);
     });
     connection.on('error', (error) => {
-      fault(connection, `connection with ${remote}`, error);
+      drop(connection, `connection with ${remote}`, error);
     });
     connection.on('close', () => {
       if (connections.get(remote) === connection) {
@@ -110,9 +122,59 @@ export async function createPeerTransport(options: PeerTransportOptions): Promis
         for (const listener of [...peerListeners]) {
           listener(remote, 'left');
         }
+        if (options.role === 'guest') {
+          tryAgain();
+        }
       }
     });
   };
+
+  function receive(connection: DataConnection, remote: PeerId, data: unknown): void {
+    let message: NetMessage;
+    try {
+      message = decodeMessage(data);
+    } catch (error) {
+      fault(connection, `malformed message from ${remote}`, error);
+      return;
+    }
+    for (const listener of [...messageListeners]) {
+      listener(remote, message);
+    }
+  }
+
+  // The broker first, then a new channel to the host: each try once a second, until one opens.
+  function tryAgain(): void {
+    clearTimeout(retry);
+    retry = undefined;
+    if (closed || (options.role === 'guest' && connections.has(hostId))) {
+      return;
+    }
+    if (peer.disconnected && !peer.destroyed) {
+      peer.reconnect();
+    } else if (options.role === 'guest' && reopening === null) {
+      openToHost();
+    }
+    if (options.role === 'guest' || peer.disconnected) {
+      retry = setTimeout(tryAgain, RETRY_MS);
+    }
+  }
+
+  function openToHost(): void {
+    const connection = peer.connect(hostId, { reliable: true, serialization: 'raw' });
+    reopening = connection;
+    attach(connection);
+    const settled = (): void => {
+      if (reopening === connection) {
+        reopening = null;
+      }
+    };
+    connection.on('open', () => {
+      settled();
+      registerOpen(connection);
+    });
+    connection.on('error', settled);
+    connection.on('close', settled);
+  }
 
   const registerOpen = (connection: DataConnection): void => {
     connections.get(connection.peer)?.close();
@@ -152,8 +214,14 @@ export async function createPeerTransport(options: PeerTransportOptions): Promis
     };
 
     peer.on('error', (error) => {
+      // A host not on the broker yet answers a channel opening again here, not on the channel.
+      if (ready && error.type === 'peer-unavailable' && reopening !== null) {
+        reopening.close();
+        reopening = null;
+      }
       if (ready) {
-        fail('PeerJS', error);
+        // Read as the broker's: during a game it only warns, and a channel opening again tries once more.
+        fail('PeerJS broker', error);
       } else if (error.type === 'peer-unavailable') {
         settle(describeError(`no room with the code ${options.code}`, error));
       } else if (error.type === 'unavailable-id') {
@@ -166,21 +234,29 @@ export async function createPeerTransport(options: PeerTransportOptions): Promis
       if (ready && options.role === 'host') {
         fail('PeerJS broker', new Error('connection to the broker lost: nobody new can join'));
       }
+      if (ready) {
+        tryAgain();
+      }
     });
 
     if (options.role === 'host') {
-      peer.on('open', () => {
-        peer.on('connection', (connection) => {
-          attach(connection);
-          connection.on('open', () => {
-            registerOpen(connection);
-          });
+      peer.on('connection', (connection) => {
+        attach(connection);
+        connection.on('open', () => {
+          registerOpen(connection);
         });
+      });
+      peer.on('open', () => {
         settle();
       });
     } else {
       peer.on('open', () => {
-        const connection = peer.connect(hostPeerId(options.code), {
+        // Back on the broker after a cut: the channel opens again from here.
+        if (ready) {
+          tryAgain();
+          return;
+        }
+        const connection = peer.connect(hostId, {
           reliable: true,
           serialization: 'raw',
         });
@@ -216,6 +292,12 @@ export async function createPeerTransport(options: PeerTransportOptions): Promis
   ready = true;
 
   const push = (connection: DataConnection, message: NetMessage): void => {
+    if (cutting) {
+      heldBack.push(() => {
+        push(connection, message);
+      });
+      return;
+    }
     Promise.resolve(connection.send(encodeMessage(message))).catch((error: unknown) => {
       fault(connection, `sending ${message.type} to ${connection.peer}`, error);
     });
@@ -257,8 +339,18 @@ export async function createPeerTransport(options: PeerTransportOptions): Promis
       }
       return measures.length === 0 ? null : Math.min(...measures);
     },
+    cut(ms) {
+      cutting = true;
+      setTimeout(() => {
+        cutting = false;
+        for (const held of heldBack.splice(0)) {
+          held();
+        }
+      }, ms);
+    },
     close() {
       closed = true;
+      clearTimeout(retry);
       peer.destroy();
       connections.clear();
     },

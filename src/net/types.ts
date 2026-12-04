@@ -45,7 +45,17 @@ export type NetMessage =
       festival?: boolean;
     }
   | { type: 'command'; tick: number; command: PlayerCommand }
-  | { type: 'frame'; tick: number; commands: readonly PlayerCommand[] }
+  // `wait`: the ms from the instant the frame before plays at to this one's, on the host's clock;
+  // the first frame's counts from 0.
+  | { type: 'frame'; tick: number; wait: number; commands: readonly PlayerCommand[] }
+  // A guest's clock when it asks, and half its shortest round trip so far, in ms.
+  | { type: 'ping'; sent: number; oneWay?: number }
+  // The host's clock when it answers, and the delay it plays its frames behind, in ms.
+  | { type: 'pong'; sent: number; at: number; delay: number }
+  // The host gives each guest at launch the token that takes its seat back after a cut.
+  | { type: 'token'; token: string }
+  // A guest whose channel closed asks for its seat back, from the frame after the last it received.
+  | { type: 'rejoin'; token: string; received: number }
   | { type: 'hash'; tick: number; hash: string }
   | { type: 'desync'; tick: number }
   | { type: 'bye' };
@@ -64,6 +74,9 @@ export interface Transport {
 export interface CommandSource {
   next(local: readonly PlayerCommand[]): readonly PlayerCommand[] | null;
   stepped(state: SimState): void;
+  // The game held its steps on purpose (a beat line, a stage loading its sounds) and takes them up again.
+  resumed(): void;
+  // The frames whose instant has come and that the game has not played yet.
   readonly pending: number;
   close(): void;
 }

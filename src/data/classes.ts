@@ -82,7 +82,7 @@ export const CLASSES: readonly ClassDefinition[] = [
     attack: {
       kind: 'straight',
       damage: 17,
-      cooldownTicks: 10,
+      cooldownTicks: 7,
       projectileSpeed: 12,
       projectileRadius: 6,
       rangeTicks: 28,

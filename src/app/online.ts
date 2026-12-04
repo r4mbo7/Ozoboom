@@ -2,6 +2,8 @@ import { generateCode, hostPeerId, normalizeCode } from '../net/code';
 import {
   type LockstepHooks,
   type LockstepSource,
+  type Pace,
+  SEAT_HOLD_MS,
   createGuestSource,
   createHostSource,
 } from '../net/lockstep';
@@ -14,7 +16,7 @@ import type { LobbyModel, Notice, Ui } from '../ui';
 import { type LobbyDefaults, everyoneReady, hostScreen, lobbyModel } from './online-lobby';
 import { connectionText, hostSilentText, refusalText } from './online-text';
 import { createLeaveGuard } from './leave-guard';
-import { createHostWatch, createRoundTripProbe } from './online-watch';
+import { createClockKeeper, createHostWatch, createRoundTripProbe } from './online-watch';
 
 export interface OnlineMatch {
   readonly role: Role;
@@ -36,6 +38,8 @@ export interface OnlineEnv extends LobbyDefaults {
   pseudo(): string;
   trackId(): string;
   version(): string;
+  // The clock and the tick the game steps by.
+  readonly pace: Pace;
   onMatch(match: OnlineMatch): void;
   // Before the lobby shows again, the host having taken the team back to it.
   onLobby(): void;
@@ -51,6 +55,10 @@ export interface Online {
   readonly pending: number;
   readonly roundTripMs: number | null;
   readonly connectMs: number | null;
+  // The ms since a guest last heard its host during a game; 0 otherwise.
+  readonly hostSilentMs: number;
+  // For tests: the link stalls `ms`, then delivers what it held back.
+  cutLink(ms: number): void;
   open(): void;
   createRoom(): void;
   joinRoom(code: string): void;
@@ -74,8 +82,9 @@ export interface Online {
   leave(): void;
 }
 
-// The host sends a frame every tick: a guest that hears nothing for this long has lost it.
-const HOST_SILENCE_MS = 8000;
+// The host sends a frame every tick: a guest that hears nothing for this long has lost it, as the
+// host has lost the guest.
+const HOST_SILENCE_MS = SEAT_HOLD_MS;
 
 type Phase = 'idle' | 'lobby' | 'playing' | 'ended';
 
@@ -97,6 +106,7 @@ export function createOnline(env: OnlineEnv): Online {
   let lobbyShown = false;
   let players = 0;
   let connectMs: number | null = null;
+  const clockKeeper = createClockKeeper();
   const leaveGuard = createLeaveGuard(window);
   const roundTrip = createRoundTripProbe(() => transport?.roundTripMs());
   const hostWatch = createHostWatch({
@@ -116,11 +126,17 @@ export function createOnline(env: OnlineEnv): Online {
         env.onGuestLeft(playerId);
       }
     },
+    onPeerBack(left, peer) {
+      room?.comeBack(left, peer);
+    },
     onHostLeft() {
       interrupt({ notice: 'hostLeft', details: '' });
     },
     onFellBehind() {
       interrupt({ notice: 'connectionLost', details: t('Your tab fell too far behind.') });
+    },
+    onSeatLost() {
+      interrupt({ notice: 'connectionLost', details: hostSilentText(HOST_SILENCE_MS / 1000) });
     },
   };
 
@@ -137,13 +153,18 @@ export function createOnline(env: OnlineEnv): Online {
     }
   }
 
+  function closeSource(): void {
+    clockKeeper.stop();
+    source?.close();
+    source = null;
+  }
+
   function teardown(): void {
     leaveGuard.disarm();
     generation += 1;
     busy = false;
     hostWatch.stop();
-    source?.close();
-    source = null;
+    closeSource();
     room?.dispose();
     room = null;
     transport?.close();
@@ -174,6 +195,7 @@ export function createOnline(env: OnlineEnv): Online {
   }
 
   function hostWentSilent(): void {
+    clockKeeper.stop();
     source?.close();
     interrupt({ notice: 'connectionLost', details: hostSilentText(HOST_SILENCE_MS / 1000) });
   }
@@ -184,10 +206,11 @@ export function createOnline(env: OnlineEnv): Online {
     localPlayer: PlayerId,
   ): void {
     // A guest still playing the game before when the host starts again: its source stops listening.
-    if (source !== activeSource) {
-      source?.close();
-    }
+    closeSource();
     source = activeSource;
+    clockKeeper.start(() => {
+      activeSource.keepClock();
+    });
     phase = 'playing';
     interrupted = false;
     players = match.players.length;
@@ -201,14 +224,14 @@ export function createOnline(env: OnlineEnv): Online {
     if (transport === null) {
       throw new Error('No transport to host a match');
     }
-    return createHostSource(transport, seats, [0], lockstepHooks);
+    return createHostSource(transport, seats, [0], lockstepHooks, env.pace);
   }
 
   function guestSource(localPlayer: PlayerId): LockstepSource {
     if (transport === null || code === null) {
       throw new Error('No transport to join a match');
     }
-    return createGuestSource(transport, hostPeerId(code), [localPlayer], lockstepHooks);
+    return createGuestSource(transport, hostPeerId(code), [localPlayer], lockstepHooks, env.pace);
   }
 
   function handleStart(start: StartMessage): void {
@@ -243,11 +266,12 @@ export function createOnline(env: OnlineEnv): Online {
     }
   }
 
+  // During a game a channel that closes is a cut: it opens again, or the silence ends the game.
   function peerLeft(peer: PeerId, as: Role, roomCode: string): void {
     if (as === 'guest' && peer === hostPeerId(roomCode)) {
       if (phase === 'lobby') {
         failLobby(t('The host closed the room'));
-      } else {
+      } else if (phase === 'ended') {
         interrupt({ notice: 'hostLeft', details: '' });
       }
     }
@@ -271,8 +295,11 @@ export function createOnline(env: OnlineEnv): Online {
     leaveGuard.arm();
     joined.onChange(roomChanged);
     joined.onStart(handleStart);
+    // During a game, a refusal is the seat lost after a cut: the lockstep says so.
     joined.onRefused((reason) => {
-      failLobby(refusalText(reason));
+      if (phase === 'lobby') {
+        failLobby(refusalText(reason));
+      }
     });
     opened.onMessage(() => {
       hostWatch.heard();
@@ -347,8 +374,7 @@ export function createOnline(env: OnlineEnv): Online {
     players = 0;
     hostWatch.stop();
     roundTrip.stop();
-    source?.close();
-    source = null;
+    closeSource();
     env.onLobby();
     lobbyShown = false;
     showLobby();
@@ -359,7 +385,7 @@ export function createOnline(env: OnlineEnv): Online {
       return;
     }
     // Its bye goes out before the start, never to the sources the guests open for the new game.
-    source?.close();
+    closeSource();
     const { seats } = room;
     const start = startMessage(seats, {
       seed: randomSeed(),
@@ -390,6 +416,12 @@ export function createOnline(env: OnlineEnv): Online {
     },
     get connectMs() {
       return connectMs;
+    },
+    get hostSilentMs() {
+      return role === 'guest' && phase === 'playing' ? hostWatch.silentMs() : 0;
+    },
+    cutLink(ms) {
+      transport?.cut(ms);
     },
     open() {
       teardown();
@@ -439,6 +471,7 @@ export function createOnline(env: OnlineEnv): Online {
       phase = 'ended';
       // The host closes its source when it starts again or leaves, a guest's own game being over.
       if (role === 'guest') {
+        clockKeeper.stop();
         source?.close();
       }
     },

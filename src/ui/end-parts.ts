@@ -21,6 +21,7 @@ export interface BoardLineView {
   items(): readonly HTMLElement[];
   activate(item: HTMLElement): void;
   set(line: BoardLine | null): void;
+  setTop(top: number | null): void;
 }
 
 export type CreateBoardLine = (name: (pseudo: string) => void) => BoardLineView;

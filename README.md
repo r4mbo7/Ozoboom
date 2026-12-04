@@ -1,12 +1,12 @@
 # Ozoboom
 
-[![Play in browser](https://img.shields.io/badge/Play-in_browser-brightgreen)](https://r4mbo7.github.io/Ozoboom/) [![itch.io](https://img.shields.io/badge/itch.io-Ozoboom-fa5c5c)](https://brothercos.itch.io/ozoboom) [![Discord](https://img.shields.io/badge/Discord-chat-5865F2)](https://discord.gg/YcEGRxaqcu) ![Visitors](https://visitor-badge.laobi.icu/badge?page_id=r4mbo7.Ozoboom)
+[![Play on itch.io](https://img.shields.io/badge/Play-on_itch.io-fa5c5c)](https://brothercos.itch.io/ozoboom) [![Website](https://img.shields.io/badge/Website-ozoboom.pages.dev-d9a441)](https://ozoboom.pages.dev/) [![Discord](https://img.shields.io/badge/Discord-chat-5865F2)](https://discord.gg/YcEGRxaqcu) ![Visitors](https://visitor-badge.laobi.icu/badge?page_id=r4mbo7.Ozoboom)
 
 ![Ozoboom: four players defend the Main stage at night against a boss](media/banner.jpg)
 
 Ozoboom is a co-op survival game (a _bullet heaven_) set at a psytrance festival. Defend the sound system against ever stronger waves of _bad vibes_, from sunset to sunrise.
 
-[**Play the demo**](https://r4mbo7.github.io/Ozoboom/): free, in the browser, no account, nothing to install.
+[**Play the demo on itch.io**](https://brothercos.itch.io/ozoboom): free, in the browser, no account, nothing to install. It also plays [on GitHub Pages](https://r4mbo7.github.io/Ozoboom/).
 
 ## Made to play together
 
@@ -28,7 +28,7 @@ Ozoboom is a co-op survival game (a _bullet heaven_) set at a psytrance festival
   - **Fusions**: a weapon plus the right upgrade becomes a stronger weapon.
   - **Relics** dropped by bosses.
 
-The full game, with more stages, will come out on Steam. The name comes from _Ozora_ and _Boom_, two psytrance festivals.
+The full game, with more stages, will come out on Steam: [ozoboom.pages.dev](https://ozoboom.pages.dev/) presents it. The name comes from _Ozora_ and _Boom_, two psytrance festivals.
 
 ![Pick your upgrade: a fusion and a legendary card among the offers](media/upgrades.jpg)
 
@@ -69,6 +69,10 @@ pnpm preview
 ```
 
 This repository receives the demo by synchronization: the game is developed elsewhere, and pull requests here are not merged; feedback and ideas go through the form or the Discord.
+
+## Credits
+
+A game by [Constantin De La Roche](https://brothercos.itch.io/). Music by [Timo Lissy aka Futurum Sonat](https://timofuturum.com/).
 
 ## License
 

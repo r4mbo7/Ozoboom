@@ -1,6 +1,6 @@
 import type { AttackDefinition, StatKey } from '../../data/types';
 import type { PlayerInput } from '../commands';
-import type { PlayerState, SimState, Vec2 } from '../state';
+import type { PlayerState } from '../state';
 import type { StepContext } from '../systems/types';
 
 export type Upgraded = Pick<PlayerState, 'modifiers' | 'suppressedTicks' | 'boosts'>;
@@ -22,8 +22,6 @@ export interface AttackModule<A extends AttackDefinition> {
   readonly ammunition?: true;
   // Once per tick after every player's step, whoever threw what it left, standing or not.
   update?(ctx: StepContext): void;
-  // Where the bot walks to keep attacking (a club lying on the ground).
-  fetch?(state: SimState, player: PlayerState, attack: A): Vec2 | undefined;
 }
 
 export type AttackModules = {

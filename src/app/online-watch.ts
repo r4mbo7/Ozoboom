@@ -1,9 +1,33 @@
 const ROUND_TRIP_REFRESH_MS = 2000;
 const WATCH_MS = 1000;
+const CLOCK_KEEP_MS = 200;
+
+export interface ClockKeeper {
+  // Asks at once, then five times a second, in place of what it asked before.
+  start(keep: () => void): void;
+  stop(): void;
+}
+
+// From the launch on, for a guest to know its host's clock before the first frame.
+export function createClockKeeper(): ClockKeeper {
+  let timer: ReturnType<typeof setInterval> | undefined;
+  return {
+    start(keep) {
+      clearInterval(timer);
+      keep();
+      timer = setInterval(keep, CLOCK_KEEP_MS);
+    },
+    stop() {
+      clearInterval(timer);
+      timer = undefined;
+    },
+  };
+}
 
 export interface SilenceWatchdog {
   heard(): void;
   expired(): boolean;
+  silentMs(): number;
 }
 
 export function createSilenceWatchdog(now: () => number, timeoutMs: number): SilenceWatchdog {
@@ -15,11 +39,16 @@ export function createSilenceWatchdog(now: () => number, timeoutMs: number): Sil
     expired() {
       return now() - last > timeoutMs;
     },
+    silentMs() {
+      return now() - last;
+    },
   };
 }
 
 export interface HostWatch {
   heard(): void;
+  // The ms since the host was last heard, 0 when not watching.
+  silentMs(): number;
   start(): void;
   stop(): void;
 }
@@ -37,6 +66,9 @@ export function createHostWatch(env: HostWatchEnv): HostWatch {
   return {
     heard() {
       silence.heard();
+    },
+    silentMs() {
+      return watch === undefined ? 0 : silence.silentMs();
     },
     start() {
       silence.heard();

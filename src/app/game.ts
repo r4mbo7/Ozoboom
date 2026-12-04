@@ -23,8 +23,7 @@ import { setOf, setTempo } from '../sim/lineup';
 import type { ReplayBeats } from '../sim/commands';
 import { parseJoinCode } from '../net/code';
 import { createLocalSource } from '../net/local';
-import type { CommandSource, Role } from '../net/types';
-import { GUEST_BUFFER_TICKS } from '../net/lockstep';
+import type { CommandSource } from '../net/types';
 import type { CameraFocus } from '../render/types';
 import type { PlayerSlot } from '../sim/initial-state';
 import { chill } from '../sim/chill';
@@ -58,6 +57,7 @@ import { choiceCallbacks } from './choices';
 import type { Assist } from './controls';
 import { type Interruption, type Online, type OnlineMatch, createOnline } from './online';
 import { guestLeftText } from './online-text';
+import { createLinkCut } from './link-cut';
 import {
   IDLE_SNAPSHOT,
   createMatch,
@@ -104,7 +104,13 @@ import { createWeaponScenes } from './weapon-scenes';
 import { downloadJson } from './download';
 import { type RecordedGame, type Recorder, type Recording, createRecorder } from './recording';
 import { onlinePickBeats } from './pick-lead';
-import { type BeatStep, createResumeBeat, hostWentOn, stepOnBeat } from './resume-beat';
+import {
+  type BeatStep,
+  createBeatSteps,
+  createResumeBeat,
+  hostWentOn,
+  playDue,
+} from './resume-beat';
 import { createEntryClock, stageEntry } from './stage-entry';
 import { TUTORIAL } from '../data/tutorial';
 
@@ -112,7 +118,6 @@ const SOLO_FOCUS: CameraFocus = { kind: 'player', playerId: 0 };
 const TOGETHER_FOCUS: CameraFocus = { kind: 'everyone' };
 // Past 4 ticks a frame (under 7.25 fps) the game slows down, so a hitch never lands a burst of hits.
 const MAX_TICKS_PER_FRAME = 4;
-const CATCH_UP_TICKS_PER_FRAME = 2;
 
 // A recorded game played back instead of the title, its steps served by `source`.
 export interface Replay {
@@ -228,6 +233,9 @@ export async function startGame(
       show: (line) => {
         ui.setBoardLine(line);
       },
+      showTop: (top) => {
+        ui.setBoardTop(top);
+      },
     }) ?? null;
   let recorder: Recorder | null = null;
   let rankedNight: string | null = null;
@@ -235,7 +243,19 @@ export async function startGame(
   let match = soloMatch();
   let onlineLobby = false;
   let interruption: Interruption | null = null;
-  let catchUp = 0;
+  const stepPace = { now: () => performance.now(), tickMs: TICK_MS / dev.speed };
+  const maxTicksPerFrame = MAX_TICKS_PER_FRAME * dev.speed;
+  // The steps an online game may still play this frame: a late peer catches up to the clock.
+  let onlineSteps = 0;
+  const linkCut = createLinkCut();
+  const beatSteps = createBeatSteps({
+    beat: resumeBeat,
+    state: currentState,
+    step: stepOnce,
+    goesOn: followsHost,
+    resumed: beatResumed,
+    source: () => match.source,
+  });
   const seats = createSeats(classIds, () => prefs.classId);
   let lobbySeats: LaunchedSeats | null = null;
   let view: InputView = { devices: new Map(), merged: IDLE_SNAPSHOT };
@@ -259,6 +279,10 @@ export async function startGame(
                   pending: match.source.pending,
                   roundTripMs: online.roundTripMs,
                   connectMs: online.connectMs,
+                  cut: linkCut.shown,
+                  cutLink: (ms) => {
+                    online.cutLink(ms);
+                  },
                 },
         );
   const toast = createToast(root);
@@ -361,6 +385,7 @@ export async function startGame(
     pseudo: () => prefs.pseudo,
     trackId: nextTrackId,
     version: () => probe?.forcedVersion ?? APP_VERSION,
+    pace: stepPace,
     onMatch: startOnline,
     onLobby: showOnlineLobby,
     onInterruption: interrupt,
@@ -539,7 +564,7 @@ export async function startGame(
     }
     const sound = soundOf({
       screen,
-      paused: pause.stopsTheSet,
+      paused: pause.stopsTheSet || linkCut.shown,
       muted: prefs.muted,
       hidden: document.hidden,
       landing: landings.waiting(),
@@ -831,17 +856,16 @@ export async function startGame(
     return setTempo(setOf(content, match.session.state.setId));
   }
 
-  function onlineReplayBeats(role: Role): ReplayBeats {
+  function onlineReplayBeats(started: OnlineMatch): ReplayBeats {
     return onlinePickBeats(audio, {
-      role,
-      roundTripMs: online.roundTripMs,
-      pending: match.source.pending,
+      gestureMs: started.source.gestureMs,
       beatSeconds: beatSeconds(stageTempo()),
     });
   }
 
   function startOnline(started: OnlineMatch): void {
     void audio.start();
+    beatSteps.forget();
     onlineLobby = false;
     onlineMatch = started;
     if (started.role === 'host') {
@@ -856,7 +880,7 @@ export async function startGame(
         content,
         () => prefs,
         recorded,
-        () => onlineReplayBeats(started.role),
+        () => onlineReplayBeats(started),
       ),
     );
     pause.dismiss();
@@ -992,6 +1016,7 @@ export async function startGame(
     return {
       snapshot,
       paints,
+      cut: linkCut.shown,
       resumesAt: resumeBeat.at,
       entry: entryClock.entry === null ? null : poster,
       players: uiPlayers,
@@ -1009,6 +1034,7 @@ export async function startGame(
       stageListen.stop();
     }
     if (landings.waiting()) {
+      beatSteps.hold();
       return;
     }
     if (screen === 'ending') {
@@ -1054,18 +1080,10 @@ export async function startGame(
     if (entryClock.holds(match.session.state, performance.now())) {
       return false;
     }
-    // Online, a test's player plays after every step too: each peer changes its state at the same tick.
-    if (onBeat() !== 'stepped') {
-      return false;
-    }
-    probe?.afterStep();
-    while (catchUp > 0 && match.source.pending > GUEST_BUFFER_TICKS && playing()) {
-      catchUp -= 1;
-      if (onBeat() !== 'stepped') {
-        break;
-      }
-      probe?.afterStep();
-    }
+    // Online, the shared clock paces the steps, not this loop, which is asked again each frame.
+    // A test's player plays after every step too: each peer changes its state at the same tick.
+    playDue(onlineSteps, playing, onBeat, () => probe?.afterStep());
+    return false;
   }
 
   function currentState(): SimState {
@@ -1081,7 +1099,7 @@ export async function startGame(
   }
 
   function onBeat(): BeatStep {
-    return stepOnBeat(resumeBeat, currentState, stepOnce, followsHost, beatResumed);
+    return beatSteps.step();
   }
 
   function playing(): boolean {
@@ -1093,7 +1111,7 @@ export async function startGame(
     return playing() ? (replay?.rush?.() ?? 0) : 0;
   }
 
-  function stepOnce(heard = true): boolean {
+  function stepOnce(heard = !linkCut.shown): boolean {
     const start = performance.now();
     momentStep?.(match.session.state);
     if (!match.step((point) => renderer.screenToWorld(point))) {
@@ -1149,6 +1167,9 @@ export async function startGame(
   }
 
   function render(alpha: number, timeMs: number): void {
+    if (onlineMatch !== null && screen === 'game') {
+      alpha = onlineMatch.source.frameProgress();
+    }
     // Online, the sim stops at the end: a moving alpha would swing the last two ticks back and forth.
     if (pause.stopsTheSet || screen === 'ending') {
       alpha = frozenAlpha;
@@ -1195,9 +1216,8 @@ export async function startGame(
 
   const loop = createFixedStepLoop(
     {
-      tickMs: TICK_MS / dev.speed,
-      maxTicksPerFrame: MAX_TICKS_PER_FRAME * dev.speed,
-      now: () => performance.now(),
+      ...stepPace,
+      maxTicksPerFrame,
       requestFrame: (callback) => requestAnimationFrame(callback),
       cancelFrame: (handle) => {
         cancelAnimationFrame(handle);
@@ -1206,7 +1226,15 @@ export async function startGame(
     {
       begin() {
         beginFrame();
-        catchUp = CATCH_UP_TICKS_PER_FRAME;
+        const scene = {
+          playing: onlineMatch !== null && screen === 'game',
+          silentMs: online.hostSilentMs,
+          pending: match.source.pending,
+        };
+        if (linkCut.follow(scene)) {
+          applySound();
+        }
+        onlineSteps = linkCut.budget(maxTicksPerFrame, dev.speed);
       },
       step,
       render,
@@ -1216,15 +1244,14 @@ export async function startGame(
     },
   );
   const background = createBackgroundPlay({
-    tickMs: TICK_MS / dev.speed,
-    now: () => performance.now(),
+    ...stepPace,
     hiddenOnline: () => document.hidden && onlineMatch !== null,
     standStill: () => {
       match.frame(stillView(view));
     },
     play(ticks) {
-      // A guest drains the frames it took in meanwhile, instead of leaving its queue to grow.
-      catchUp = CATCH_UP_TICKS_PER_FRAME * ticks;
+      // A wake plays the frames that came due meanwhile, instead of leaving the queue to grow.
+      onlineSteps = MAX_TICKS_PER_FRAME * ticks;
       for (let index = 0; index < ticks; index++) {
         if (step() === false) {
           break;
