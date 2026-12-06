@@ -1,4 +1,4 @@
-import type { AudioEngine } from '../audio/types';
+import type { AudioEngine, BeatAim } from '../audio/types';
 import type { CommandSource, Role } from '../net/types';
 import type { Renderer } from '../render/types';
 import type { SimState } from '../sim/state';
@@ -105,15 +105,41 @@ export function playDue(
   }
 }
 
-// A guest whose host frames piled up a beat deep: its host went on without waiting. Only a guest's
-// source counts frames of a host: a replay's counts the steps left to play.
-export function hostWentOn(role: Role | null, pending: number, ticksPerBeat: number): boolean {
-  return role === 'guest' && pending >= ticksPerBeat;
+// A guest with no line from its host whose host frames piled up a beat deep: its host went on
+// without one, or left. Only a guest's source counts frames of a host: a replay's counts the steps
+// left to play.
+export function hostWentOn(
+  role: Role | null,
+  source: Pick<CommandSource, 'pending' | 'line'>,
+  ticksPerBeat: number,
+): boolean {
+  return role === 'guest' && source.pending >= ticksPerBeat && source.line === null;
+}
+
+// Where the game's line comes from: an online guest takes its host's, a host sets its own a beat
+// ahead at least, for its guests to get it before it comes.
+function beatAim(
+  role: Role | null,
+  source: Pick<CommandSource, 'line'>,
+  beatSeconds: number,
+): BeatAim {
+  if (role === 'guest') {
+    return { given: source.line };
+  }
+  return { ahead: role === 'host' ? beatSeconds : 0 };
+}
+
+// What a line depends on: the role of this page online, its source, and the length of a beat.
+export interface BeatLineEnv {
+  role(): Role | null;
+  source(): Pick<CommandSource, 'line' | 'resumesAt'>;
+  beatSeconds(): number;
 }
 
 export function createResumeBeat(
   audio: Pick<AudioEngine, 'waitsForBeat'>,
   renderer: Pick<Renderer, 'setOptions'>,
+  env: BeatLineEnv,
 ): ResumeBeat {
   let at: number | null = null;
   return {
@@ -121,10 +147,15 @@ export function createResumeBeat(
       return at;
     },
     sync(state) {
-      const next = audio.waitsForBeat(state);
+      const aimed = beatAim(env.role(), env.source(), env.beatSeconds());
+      const next = audio.waitsForBeat(state, aimed);
       if (next !== at) {
         at = next;
         renderer.setOptions({ resumesAt: next });
+        // A line the game set itself: a host sends it to its guests.
+        if (next !== null && 'ahead' in aimed) {
+          env.source().resumesAt(next);
+        }
       }
       return next;
     },

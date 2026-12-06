@@ -56,6 +56,9 @@ export type NetMessage =
   | { type: 'token'; token: string }
   // A guest whose channel closed asks for its seat back, from the frame after the last it received.
   | { type: 'rejoin'; token: string; received: number }
+  // The host's beat line after a card choice: the frame `tick` plays at `at`, on the host's clock, in
+  // ms, and the frames after it a tick apart.
+  | { type: 'resume'; tick: number; at: number }
   | { type: 'hash'; tick: number; hash: string }
   | { type: 'desync'; tick: number }
   | { type: 'bye' };
@@ -78,5 +81,11 @@ export interface CommandSource {
   resumed(): void;
   // The frames whose instant has come and that the game has not played yet.
   readonly pending: number;
+  // The beat line the game set to resume on after a card choice, in page ms: a host sends it to its
+  // guests.
+  resumesAt(line: number): void;
+  // A guest: the line its host set for the frames it holds, in page ms; null until it comes, and
+  // always on a source that sets its own.
+  readonly line: number | null;
   close(): void;
 }

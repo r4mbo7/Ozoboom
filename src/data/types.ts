@@ -530,6 +530,8 @@ export type DancerLook = 'kid' | 'rain';
 export interface PosterDefinition {
   id: string;
   trackIds: readonly string[];
+  // `track`: the poster prints the track's name as its title, and credits no artist.
+  headline?: 'track';
 }
 
 export interface SetDefinition {

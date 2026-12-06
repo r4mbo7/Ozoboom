@@ -1,4 +1,5 @@
 import { SUN_PALETTES } from '../shared/palette';
+import { densityOf } from './density';
 import { parseHexColor } from './palette';
 import type { RenderContent } from './context';
 import { Scene } from './scene';
@@ -11,8 +12,7 @@ export { type Portrait, type PortraitClass, createPortraits } from './portraits'
 export { paintMask } from './mask-portrait';
 export { RendererUnavailable } from './webgl';
 
-// `light` draws a quarter of the pixels without antialiasing, for tests that render in software.
-// Throws RendererUnavailable when the browser refuses the WebGL context.
+// `light`: see `densityOf`. Throws RendererUnavailable when the browser refuses the WebGL context.
 export async function createRenderer(
   container: HTMLElement,
   options: RenderOptions,
@@ -21,12 +21,15 @@ export async function createRenderer(
 ): Promise<Renderer> {
   const width = container.clientWidth;
   const height = container.clientHeight;
+  const screen = {
+    pixelRatio: window.devicePixelRatio,
+    touch: window.matchMedia('(pointer: coarse)').matches,
+  };
   const pixi = await createWebGLRenderer({
     width,
     height,
-    resolution: light ? 0.5 : Math.min(window.devicePixelRatio, 2),
+    ...densityOf(screen, light),
     autoDensity: true,
-    antialias: !light,
     background: parseHexColor(SUN_PALETTES.crepuscule.sol),
     skipExtensionImports: true,
   });

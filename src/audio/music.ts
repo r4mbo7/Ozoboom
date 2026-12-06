@@ -33,6 +33,7 @@ import {
   type ResumeLine,
   type HeldBar,
 } from './held-bar';
+import { createBassShelf } from './bass-shelf';
 import { createBus, createRoom, cutBusAt, retireBus, setEcho, type Bus } from './music-bus';
 import { createLoopDeck, type LoopFiles } from './loop-deck';
 import {
@@ -43,6 +44,7 @@ import {
   type MusicHits,
 } from './music-hits';
 import {
+  bassShelfSteps,
   CHOKE,
   DANGER_SMOOTHING,
   OPEN_CUTOFFS,
@@ -102,15 +104,24 @@ export interface Music {
   loaded(): Promise<void>;
   // Once the cards of a choice are answered, before the game moves on: the beat line of the loop the
   // game resumes on, the one the beats it plays again land on, set on the first call, a sixteenth
-  // after `now` at least. Null when no choice waits.
-  resumeOnBeat(now: number, currentTime: number): number | null;
+  // and `aim.ahead` seconds after `now` at least; or `aim.at`, a line set elsewhere (an online
+  // guest's host), which the loop's clock moves onto. Null when no choice waits.
+  resumeOnBeat(now: number, currentTime: number, aim?: ResumeAim): number | null;
+  // The line `resumeOnBeat` would set with `ahead` now, without setting it; null when no choice waits.
+  nextResumeLine(now: number, currentTime: number, ahead: number): number | null;
   // While a choice holds a bar with no resume set: the beats of that bar the game would play again
   // if the cards were answered `now`, from the loop's next beat line `ahead` seconds on at least;
   // else none.
   replayBeatsAt(now: number, currentTime: number, ahead?: number): ReplayBeats;
   // A choice holds a bar: its cards are open, or answered and the game has not moved on.
   holdsBar(): boolean;
+  // The ticks the clock last jumped to the game's, the most recent last.
+  resyncTicks(): readonly number[];
 }
+
+const KEPT_RESYNCS = 16;
+
+export type ResumeAim = { readonly ahead: number } | { readonly at: number };
 
 interface Dive {
   filter: BiquadFilterNode;
@@ -222,7 +233,9 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
   const level = context.createGain();
   // The music thins through it as the stage nears silence; what plays on a bus's whole goes around.
   const danger = createDanger(level);
-  const deck = createLoopDeck(danger.input, options.loops ?? { files: {} });
+  // The bass a stage holds back until its speakers are plugged, ahead of the danger filters.
+  const bass = createBassShelf(danger.input);
+  const deck = createLoopDeck(bass.input, options.loops ?? { files: {} });
   const hits = options.hits ?? musicHits();
   const groove: Groove = {
     track: options.track,
@@ -252,7 +265,7 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
   blank.connect(dive.filter);
   const blackout = createBlank(blank, dive.filter);
   dive.filter.connect(out);
-  const room = createRoom(danger.input);
+  const room = createRoom(bass.input);
   // The room of what goes around the danger filters.
   const wholeRoom = createRoom(level);
   let bus: Bus | null = null;
@@ -275,6 +288,7 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
   const dangerFollowed = { life: Number.NaN, trackId: '' };
   // A track's files decode from its first update, unless a game set it before.
   let requested = false;
+  const resyncs: number[] = [];
 
   function load(track: MusicTrack) {
     requested = true;
@@ -283,7 +297,7 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
 
   function openBus(): Bus {
     const opened = createBus(
-      { music: danger.input, level },
+      { music: bass.input, level },
       groove.track.echo,
       3 * sixteenthSeconds(groove.tempo),
     );
@@ -427,6 +441,11 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
     }
     cutBusAt(target, at, CUT_SECONDS);
     dropCut = { bus: target, at };
+  }
+
+  // The game stands on the tick a choice held, its cards answered.
+  function waitsOnHold(held: HeldBar): boolean {
+    return last?.status === 'running' && last.tick === held.tick;
   }
 
   // A choice holds a bar the game has set no resume line for yet.
@@ -573,14 +592,17 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
     holdsBar() {
       return hold !== null;
     },
-    resumeOnBeat(now, currentTime) {
+    resyncTicks() {
+      return resyncs;
+    },
+    resumeOnBeat(now, currentTime, aim = { ahead: 0 }) {
       if (hold === null || anchor === null || bus === null) {
         return null;
       }
       if (hold.resumesAt !== null) {
         return hold.resumesAt;
       }
-      if (last?.status !== 'running' || last.tick !== hold.tick) {
+      if (!waitsOnHold(hold)) {
         return null;
       }
       // The clock moves back by the beats from the end of the held bar's first pass to the line the
@@ -590,16 +612,25 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
       // The line the pick read its beats off, while it can still be cut on: a lead that passed since
       // would put the game's beat a bar later.
       const beats = replayedBeats(hold, groove.tempo);
+      const ahead = 'ahead' in aim ? aim.ahead : 0;
       const line =
-        offered?.hold === hold &&
-        offered.line.beats === beats &&
-        offered.line.at >= currentTime + 2 * CUT_SECONDS
-          ? offered.line
-          : undefined;
-      const resumed = resumedOnBeat(hold, anchor, { now, currentTime }, beats, line);
+        'at' in aim
+          ? { at: aim.at, beats }
+          : offered?.hold === hold &&
+              offered.line.beats === beats &&
+              offered.line.at >= Math.max(currentTime + 2 * CUT_SECONDS, now + ahead)
+            ? offered.line
+            : undefined;
+      const resumed = resumedOnBeat(hold, anchor, { now, currentTime, ahead }, beats, line);
       hold = resumed;
       const at = resumed.resumesAt ?? currentTime;
-      anchor = shiftedClock(anchor, resumed.clockShift);
+      // A line set elsewhere falls off this loop's beats by what the two clocks differ: the clock
+      // moves by that too, for the game's next tick to sound on the line.
+      const shifted = shiftedClock(anchor, resumed.clockShift);
+      anchor = {
+        tick: shifted.tick,
+        time: shifted.time + at - tickToTime(shifted, hold.untilTick),
+      };
       cursor = Math.min(cursor - resumed.clockShift, resumed.untilTick);
       retireBus(bus, CUT_SECONDS, at - CUT_SECONDS);
       // A resync before the line silences the loop at once, as it does a first pass.
@@ -608,6 +639,17 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
       // Open on the line: the game goes on with the loop's next beat sounding clear.
       dive.to('running', currentTime, groove.tempo, at);
       return at;
+    },
+    nextResumeLine(now, currentTime, ahead) {
+      if (hold === null || anchor === null || hold.resumesAt !== null || !waitsOnHold(hold)) {
+        return hold?.resumesAt ?? null;
+      }
+      return resumeLine(
+        hold,
+        anchor,
+        { now, currentTime, ahead },
+        replayedBeats(hold, groove.tempo),
+      ).at;
     },
     replayBeatsAt(now, currentTime, ahead) {
       if (hold === null || anchor === null || hold.resumesAt !== null) {
@@ -650,6 +692,8 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
       followLife(state, currentTime, followed.resynced);
       let target = bus;
       if (followed.resynced) {
+        resyncs.push(state.tick);
+        resyncs.splice(0, resyncs.length - KEPT_RESYNCS);
         // A pause or a hidden tab moved the clock: a choice holds its bar again from the tick.
         releaseHold();
       }
@@ -667,6 +711,16 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
         target = holdBar(target, state, clock, currentTime);
       }
       followSpeakers(state);
+      if (state.festival?.phase === 'path') {
+        // A festival walk keeps the bass whole; the next stage holds it back again.
+        bass.keepWhole(currentTime);
+      } else {
+        bass.follow(
+          bassShelfSteps(groove.entries, clock, groove.tempo),
+          currentTime,
+          followed.resynced,
+        );
+      }
       deck.follow({
         set: { ...state.set, tier: heardTier(state.set.tier) },
         // Frozen ticks, as during an upgrade choice, would let the time of a moment ahead pass.

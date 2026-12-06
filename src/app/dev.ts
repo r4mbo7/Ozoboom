@@ -705,12 +705,16 @@ export interface OnlineProbe {
   readonly cut: boolean;
   // Stalls this page's link `ms`, then delivers what it held back.
   cutLink(ms: number): void;
+  // The ticks the music's clock last jumped to the game's.
+  readonly musicResyncs: readonly number[];
 }
 
-// The page time of a beat line the game waited for after a card choice, and of the step past it.
+// The page time of a beat line the game waited for after a card choice, and of the step past it,
+// and the tick that step left.
 export interface ResumeSeen {
   readonly line: number;
   readonly at: number;
+  readonly tick: number;
 }
 
 export interface DevProbe {

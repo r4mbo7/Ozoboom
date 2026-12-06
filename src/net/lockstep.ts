@@ -168,6 +168,9 @@ export function createHostSource(
   let delay = 0;
   let delayTarget = 0;
   let lastStateTick = 0;
+  // The last beat line the game held its frames for, from the frame `tick` on: kept for a guest
+  // that comes back before playing that frame.
+  let line: { readonly tick: number; readonly at: number } | null = null;
   let desynced = false;
   let closed = false;
 
@@ -256,6 +259,9 @@ export function createHostSource(
     }
     for (let at = received; at < tick; at++) {
       transport.send(from, { type: 'frame', tick: at, ...history.at(at) });
+    }
+    if (line !== null && line.tick >= received) {
+      transport.send(from, { type: 'resume', ...line });
     }
   }
 
@@ -406,7 +412,10 @@ export function createHostSource(
       lastStateTick = Math.max(lastStateTick, state.tick);
     },
     resumed() {
-      const now = pace.now();
+      // From the line its guests were told for these frames, which the game reaches within an
+      // animation frame; a hold with no line (a stage loading its sounds) from now.
+      const lineAt = line?.tick === tick - queue.size ? line.at : Infinity;
+      const now = Math.min(lineAt, pace.now());
       queue.resume(now, tickMs + STEP_SLACK_MS);
       const last = queue.lastAt;
       sequenceAt = last === null ? now : last + tickMs - delay;
@@ -414,6 +423,15 @@ export function createHostSource(
     get pending() {
       return queue.due(pace.now());
     },
+    resumesAt(at) {
+      const from = tick - queue.size;
+      if (line?.tick === from || desynced || closed) {
+        return;
+      }
+      line = { tick: from, at };
+      transport.broadcast({ type: 'resume', ...line });
+    },
+    line: null,
     get retained() {
       return (
         guests.reduce((sum, g) => sum + g.ring.filter((slot) => slot !== undefined).length, 0) +
@@ -456,6 +474,8 @@ export function createGuestSource(
   let receivedAt = 0;
   let commandedAt: number | null = null;
   let lastStateTick = 0;
+  // The host's beat line, on its clock: the frame `tick` plays at `at`.
+  let hostLine: { readonly tick: number; readonly at: number } | null = null;
   let token: string | null = null;
   // From a channel that closed to the frames the host sends back: those it sends meanwhile come again.
   let rejoining = false;
@@ -511,6 +531,11 @@ export function createGuestSource(
         receivedAt += message.wait;
         queue.push(message.commands, receivedAt);
         received += 1;
+        break;
+      case 'resume':
+        if (from === hostId && message.tick >= received - queue.size) {
+          hostLine = { tick: message.tick, at: message.at };
+        }
         break;
       case 'token':
         if (from === hostId) {
@@ -570,6 +595,16 @@ export function createGuestSource(
     }
   }
 
+  // The host's line for the frames held, on its clock: the one it sent, or else the frames it
+  // sequenced once it went on give it, a tick apart back from the first that follows a gap.
+  function lineOnHostClock(): number | null {
+    if (hostLine !== null && hostLine.tick === received - queue.size) {
+      return hostLine.at;
+    }
+    const gap = queue.gap(tickMs + STEP_SLACK_MS);
+    return gap === null ? null : gap.at - gap.index * tickMs;
+  }
+
   function dueFrame(): Frame | null {
     const now = clock.now();
     return now === null ? null : queue.take(now);
@@ -592,12 +627,19 @@ export function createGuestSource(
     resumed() {
       const now = clock.now();
       if (now !== null) {
-        queue.resume(now, tickMs + STEP_SLACK_MS);
+        queue.resume(Math.min(lineOnHostClock() ?? Infinity, now), tickMs + STEP_SLACK_MS);
       }
+      hostLine = null;
     },
     get pending() {
       const now = clock.now();
       return now === null ? 0 : queue.due(now);
+    },
+    resumesAt: () => undefined,
+    get line() {
+      const now = clock.now();
+      const at = lineOnHostClock();
+      return now === null || at === null ? null : pace.now() + at - now;
     },
     get retained() {
       return queue.size;

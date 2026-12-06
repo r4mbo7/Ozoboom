@@ -92,12 +92,12 @@ export function createEntryOverlay(now: () => number, calm: () => boolean): Entr
     const sheet = el('div', 'ui-entry__sheet');
     whole = el('canvas', 'ui-entry__poster');
     whole.setAttribute('role', 'img');
-    whole.setAttribute(
-      'aria-label',
-      [words.track, `${words.first} ${words.last}`, words.alias, words.stage]
-        .filter((line) => line !== null)
-        .join(', '),
-    );
+    // What the poster prints: a poster headlined by its track names no artist.
+    const lines =
+      entry.headline === 'track'
+        ? [words.track, words.stage]
+        : [words.track, `${words.first} ${words.last}`, words.alias, words.stage];
+    whole.setAttribute('aria-label', lines.filter((line) => line !== null).join(', '));
     sheet.append(whole);
     copies = ['start', 'end'].map((side) => {
       const half = el('div', `ui-entry__half ui-entry__half--${side}`);
@@ -117,8 +117,8 @@ export function createEntryOverlay(now: () => number, calm: () => boolean): Entr
     copied = false;
   }
 
-  // Draws the poster at `beat`, and from just before the tear parts its halves between the two
-  // words of the artist's name.
+  // Draws the poster at `beat`, and from just before the tear parts its halves where the drawing
+  // says: between the two words of the artist's name, or of the title.
   function draw(beat: number): void {
     if (whole === null || drawing === null || words === null || beat >= BEATS.flown) {
       return;

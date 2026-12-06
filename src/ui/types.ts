@@ -42,6 +42,8 @@ export interface EntryPoster {
   readonly poster: string;
   readonly track: string;
   readonly stage: string;
+  // `track`: the poster's title is the track, and it names no artist.
+  readonly headline?: 'track';
 }
 
 export interface StageCard {

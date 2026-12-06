@@ -6,6 +6,8 @@ export function createLocalSource(): CommandSource {
     stepped: () => undefined,
     resumed: () => undefined,
     pending: 0,
+    resumesAt: () => undefined,
+    line: null,
     close: () => undefined,
   };
 }

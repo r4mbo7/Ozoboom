@@ -21,7 +21,6 @@ import { TICK_MS, type Tempo } from '../shared/tempo';
 import { scoreOf } from '../sim/score';
 import { setOf, setTempo } from '../sim/lineup';
 import type { ReplayBeats } from '../sim/commands';
-import { parseJoinCode } from '../net/code';
 import { createLocalSource } from '../net/local';
 import type { CommandSource } from '../net/types';
 import type { CameraFocus } from '../render/types';
@@ -72,7 +71,7 @@ import { playsInFrame } from './forced-landscape';
 import { enterLandscapeFullscreen, fullscreenOnFirstTouch } from './fullscreen';
 import { createPauseScreen } from './pause';
 import { platformOf } from './platform';
-import { createLandscapeSetting, takeReturn } from './landscape-setting';
+import { createLandscapeSetting } from './landscape-setting';
 import { loadPlayerPrefs } from './prefs';
 import { createSeats, openerOf, type LaunchedSeats } from './seats';
 import { type Settings, createSettings } from './settings';
@@ -81,6 +80,7 @@ import { createStageListen } from './stage-listen';
 import { createCrashReport } from './crash';
 import { createGameStats, outcomeOf, sendGameEvent } from './stats';
 import { keepRecord } from './records';
+import { forgetRoom, startFrom } from './room-memory';
 import { nightOf, ranksRun } from './board';
 import { FULL_BOARD } from './full';
 import { browserStorage } from './storage';
@@ -216,7 +216,11 @@ export async function startGame(
   // What the match plays; a chill's end and leaving come back to its stage on the Programme.
   let kind: GameKind = 'run';
   let frozenAlpha = 0;
-  const resumeBeat = createResumeBeat(audio, renderer);
+  const resumeBeat = createResumeBeat(audio, renderer, {
+    role: () => onlineMatch?.role ?? null,
+    source: () => match.source,
+    beatSeconds: () => beatSeconds(stageTempo()),
+  });
   // What the arena shows of the guide of the last step.
   let arena = NO_ARENA_GUIDE;
   let endingLeft = 0;
@@ -283,6 +287,7 @@ export async function startGame(
                   cutLink: (ms) => {
                     online.cutLink(ms);
                   },
+                  musicResyncs: audio.resyncTicks(),
                 },
         );
   const toast = createToast(root);
@@ -392,6 +397,7 @@ export async function startGame(
     onGuestLeft(playerId) {
       toast.show(guestLeftText(match.session.state.players, playerId));
     },
+    tab: tabStorage,
   });
   const fade = createDefeatFade(root);
   const pauseSheet = createStatsSheet('pause');
@@ -794,7 +800,7 @@ export async function startGame(
       const entry = stageEntry(setTempo(set), now);
       poster = {
         ...entry,
-        poster: posterOf(set, trackId, state.seed),
+        ...posterOf(set, trackId, state.seed),
         track: trackOf(TRACKS, trackId).name,
         stage: set.name,
       };
@@ -920,6 +926,7 @@ export async function startGame(
     landings.cancel();
     onlineLobby = false;
     online.leave();
+    forgetRoom(tabStorage);
     onlineMatch = null;
     interruption = null;
     toast.clear();
@@ -1091,11 +1098,11 @@ export async function startGame(
   }
 
   function followsHost(): boolean {
-    return hostWentOn(onlineMatch?.role ?? null, match.source.pending, stageTempo().ticksPerBeat);
+    return hostWentOn(onlineMatch?.role ?? null, match.source, stageTempo().ticksPerBeat);
   }
 
   function beatResumed(line: number): void {
-    probe?.resumed({ line, at: performance.now() });
+    probe?.resumed({ line, at: performance.now(), tick: match.session.state.tick });
   }
 
   function onBeat(): BeatStep {
@@ -1297,14 +1304,14 @@ export async function startGame(
   }
   loop.start();
 
-  // A room's link stays in the address after its room is left.
-  const linked = parseJoinCode(window.location.hash);
-  const back = takeReturn(tabStorage);
-  if (back === 'stage') {
-    openStart();
-  } else if (back === null && linked !== null) {
-    openOnline();
-    online.joinRoom(linked);
+  if (replay === undefined) {
+    startFrom(tabStorage, window.location.hash, {
+      openStart,
+      joinRoom(code) {
+        openOnline();
+        online.joinRoom(code);
+      },
+    });
   }
 }
 

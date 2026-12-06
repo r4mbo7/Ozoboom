@@ -11,7 +11,8 @@ export const MAIN_STAGE: SetDefinition = {
   lake: true,
   trackIds: ['soiree-ouverture', 'brume-du-lac', 'grenouille-acide', 'goa-des-etoiles'],
   posters: [
-    { id: 'main-stage-sun', trackIds: ['soiree-ouverture', 'brume-du-lac'] },
+    { id: 'main-stage-mist', trackIds: ['brume-du-lac'], headline: 'track' },
+    { id: 'main-stage-headliner', trackIds: ['soiree-ouverture'] },
     { id: 'main-stage-ripples', trackIds: ['grenouille-acide', 'goa-des-etoiles'] },
   ],
   arena: { width: 1600, height: 1000 },

@@ -34,8 +34,13 @@ export function trackOf(tracks: readonly MusicTrack[], id: string): MusicTrack {
   return tracks.find((track) => track.id === id) ?? pickOf(tracks, 0);
 }
 
-// The line-up poster a run of `trackId` opens on: one of those that list it, the same on every peer.
-export function posterOf(set: SetDefinition, trackId: string, seed: number): string {
+// The line-up poster a run of `trackId` opens on: one of those that list it, the same on every peer,
+// and whether its track headlines it.
+export function posterOf(
+  set: SetDefinition,
+  trackId: string,
+  seed: number,
+): { readonly poster: string; readonly headline?: 'track' } {
   const posters = set.posters ?? [];
   const listed = posters.filter((poster) => poster.trackIds.includes(trackId));
   const pool = listed.length > 0 ? listed : posters.slice(0, 1);
@@ -43,7 +48,9 @@ export function posterOf(set: SetDefinition, trackId: string, seed: number): str
   if (poster === undefined) {
     throw new Error(`No poster for the stage ${set.id}`);
   }
-  return poster.id;
+  return poster.headline === undefined
+    ? { poster: poster.id }
+    : { poster: poster.id, headline: poster.headline };
 }
 
 function pickOf(tracks: readonly MusicTrack[], index: number): MusicTrack {

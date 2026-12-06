@@ -16,6 +16,9 @@ export interface FrameQueue {
   // The game held its steps past the oldest frame's instant: it plays from `now`, and so does each
   // frame that follows it no further apart than `step`, those sequenced before the host held too.
   resume(now: number, step: number): void;
+  // The first frame further than `step` past the one before it, from the frame last taken: how many
+  // come before it and its instant; null when none.
+  gap(step: number): { readonly index: number; readonly at: number } | null;
   clear(): void;
 }
 
@@ -86,6 +89,17 @@ export function createFrameQueue(capacity: number): FrameQueue {
         instants[(head + index) % capacity] = at + late;
         before = at;
       }
+    },
+    gap(step) {
+      let before = takenAt ?? instantAt(0);
+      for (let index = 0; index < size; index++) {
+        const at = instantAt(index);
+        if (at - before > step) {
+          return { index, at };
+        }
+        before = at;
+      }
+      return null;
     },
     clear() {
       frames.fill(undefined);

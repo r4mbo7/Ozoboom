@@ -16,6 +16,7 @@ import type { LobbyModel, Notice, Ui } from '../ui';
 import { type LobbyDefaults, everyoneReady, hostScreen, lobbyModel } from './online-lobby';
 import { connectionText, hostSilentText, refusalText } from './online-text';
 import { createLeaveGuard } from './leave-guard';
+import { enteredRoom, forgetRoom } from './room-memory';
 import { createClockKeeper, createHostWatch, createRoundTripProbe } from './online-watch';
 
 export interface OnlineMatch {
@@ -45,6 +46,8 @@ export interface OnlineEnv extends LobbyDefaults {
   onLobby(): void;
   onInterruption(interruption: Interruption): void;
   onGuestLeft(playerId: PlayerId): void;
+  // Kept by the tab through a reload: a guest's room, to come back to it.
+  readonly tab: () => Storage | null;
 }
 
 export interface Online {
@@ -178,7 +181,9 @@ export function createOnline(env: OnlineEnv): Online {
     connectMs = null;
   }
 
+  // A room that failed or ended has nothing to come back to after a reload.
   function failLobby(text: string): void {
+    forgetRoom(env.tab);
     teardown();
     error = text;
     showLobby();
@@ -191,6 +196,7 @@ export function createOnline(env: OnlineEnv): Online {
     interrupted = true;
     phase = 'ended';
     leaveGuard.disarm();
+    forgetRoom(env.tab);
     env.onInterruption(interruption);
   }
 
@@ -292,6 +298,7 @@ export function createOnline(env: OnlineEnv): Online {
       festival: env.festival(),
     });
     room = joined;
+    enteredRoom(env.tab, as, roomCode);
     leaveGuard.arm();
     joined.onChange(roomChanged);
     joined.onStart(handleStart);
@@ -304,8 +311,10 @@ export function createOnline(env: OnlineEnv): Online {
     opened.onMessage(() => {
       hostWatch.heard();
     });
+    const mine = generation;
+    // The transport's close on leaving calls back: the room left, its channels no longer speak.
     opened.onPeer((peer, change) => {
-      if (change === 'left') {
+      if (change === 'left' && generation === mine) {
         peerLeft(peer, as, roomCode);
       }
     });

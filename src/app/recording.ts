@@ -60,6 +60,12 @@ export function createRecorder(source: CommandSource, game: RecordedGame): Recor
       get pending() {
         return source.pending;
       },
+      resumesAt(line) {
+        source.resumesAt(line);
+      },
+      get line() {
+        return source.line;
+      },
       close() {
         source.close();
       },
@@ -99,6 +105,8 @@ export function createReplaySource(
     get pending() {
       return steps.length - played;
     },
+    resumesAt: () => undefined,
+    line: null,
     close: () => undefined,
   };
 }

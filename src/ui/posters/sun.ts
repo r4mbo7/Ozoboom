@@ -10,8 +10,10 @@ import {
   rgba,
   rng,
 } from './pen';
+import { StillLayer } from './still';
 
 const CREAM = '#fbeee0';
+const TEXTS = new StillLayer<NameGap>();
 const W = POSTER_WIDTH;
 // The widest a line of the poster's type prints, inside its frame.
 const LINE = 280;
@@ -55,11 +57,33 @@ export function sunHalos(
   r0: number,
   color: string,
 ): void {
+  sunCircles(p, cx, cy, circles);
+  sunRing(p, cx, cy, beat, r0, color);
+}
+
+// Hairline circles around the emblem, each a radius, a colour and an opacity.
+export function sunCircles(
+  p: Pen,
+  cx: number,
+  cy: number,
+  circles: readonly (readonly [number, string, number])[],
+): void {
   for (const [r, c, a] of circles) {
     p.alpha(a, () => {
       p.circ(cx, cy, r, null, c, 0.5);
     });
   }
+}
+
+// A ring that leaves the emblem from `r0` on each beat, fading as it grows.
+export function sunRing(
+  p: Pen,
+  cx: number,
+  cy: number,
+  beat: number,
+  r0: number,
+  color: string,
+): void {
   const k = frac(beat);
   p.alpha(0.45 * (1 - k) * (1 - k), () => {
     p.circ(cx, cy, r0 + 46 * smoothstep(clamp01(k)), null, color, 0.7);
@@ -67,9 +91,9 @@ export function sunHalos(
 }
 
 // A hairline frame along the screen's edges, a diamond in each corner.
-export function sunFrame(p: Pen, color: string): void {
+export function sunFrame(p: Pen, color: string, alpha = 0.7): void {
   const { left, top, right, bottom } = p.view.screen;
-  p.alpha(0.7, () => {
+  p.alpha(alpha, () => {
     p.g.strokeStyle = color;
     p.g.lineWidth = 0.5;
     p.g.strokeRect(left + 6, top + 6, right - left - 12, bottom - top - 12);
@@ -112,7 +136,16 @@ export interface SunType {
 }
 
 // The poster's type: the track, a rule with a diamond, the artist large with a glow, aka, the stage.
+// Their glows are blurred once, on a layer of their own, painted again as the fonts load.
 export function sunTexts(p: Pen, words: PosterWords, type: SunType): NameGap {
+  const { left, right } = p.view;
+  return TEXTS.draw(p, (pen) => paintTexts(pen, words, type), {
+    box: { left, right, top: 14, bottom: 116 },
+    sign: () => JSON.stringify([words, type, document.fonts.status]),
+  });
+}
+
+function paintTexts(p: Pen, words: PosterWords, type: SunType): NameGap {
   const shade = type.shade ?? 'rgba(8,4,20,.55)';
   spaced(p, words.track.toUpperCase(), 31, 8.6, 700, type.gold, 3.4, shade);
   p.alpha(0.75, () => {

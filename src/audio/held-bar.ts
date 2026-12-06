@@ -99,7 +99,7 @@ export function resumeLine(
 export function resumedOnBeat(
   hold: HeldBar,
   clock: Anchor,
-  times: { readonly now: number; readonly currentTime: number },
+  times: { readonly now: number; readonly currentTime: number; readonly ahead?: number },
   beats?: ReplayBeats,
   line: ResumeLine = resumeLine(hold, clock, times, beats),
 ): HeldBar {

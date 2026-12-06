@@ -12,6 +12,7 @@ import type { GameStatus, SetProgress, SetSegment, SimState } from '../sim/state
 import type { DangerCurve, DangerFilter } from './sound-file';
 import { MIN_DROP_BARS, bossLeft, dropEndTick, isLastTier } from '../sim/systems/set-progress';
 import { SPEAKER_LAYER_IDS, type SpeakerLayerId } from './speaker-layers';
+import { tickToTime, type Anchor } from './clock';
 
 export type MusicMode = 'playing' | 'won' | 'lost';
 
@@ -104,6 +105,57 @@ export const DEFAULT_DANGER: DangerCurve = {
   highPass: { from: { percent: 25, hz: HIGH_PASS_OPEN_HZ }, to: { percent: 10, hz: 150 } },
   lowPass: { from: { percent: 10, hz: OPEN_HZ }, to: { percent: 0, hz: 380 } },
 };
+
+// The music's bass, held back on a stage until its plugged speakers give it back: a low shelf whose
+// gain rises by a step on each speaker's entry beat, gliding over one beat.
+export const BASS_SHELF = { hz: 100, emptyDb: -4, stepDb: 1 } as const;
+
+export function bassShelfGain(plugged: number): number {
+  return Math.min(0, BASS_SHELF.emptyDb + BASS_SHELF.stepDb * plugged);
+}
+
+export interface BassStep {
+  readonly tick: number;
+  readonly at: number;
+  readonly until: number;
+  readonly from: number;
+  readonly to: number;
+}
+
+// One step per entry beat, in their order: speakers entering on the same beat give their bass at once.
+export function bassShelfSteps(
+  entries: ReadonlyMap<SpeakerLayerId, number>,
+  clock: Anchor,
+  tempo: Tempo,
+): BassStep[] {
+  const ticks = [...entries.values()].sort((a, b) => a - b);
+  const steps: BassStep[] = [];
+  for (const [index, tick] of ticks.entries()) {
+    if (ticks[index + 1] === tick) {
+      continue;
+    }
+    const at = tickToTime(clock, tick);
+    const until = tickToTime(clock, tick + tempo.ticksPerBeat);
+    const from = steps.at(-1)?.to ?? bassShelfGain(0);
+    steps.push({ tick, at, until, from, to: bassShelfGain(index + 1) });
+  }
+  return steps;
+}
+
+// The shelf's gain the steps reach at a time, along their glides.
+export function bassShelfGainAt(steps: readonly BassStep[], time: number): number {
+  let gain = bassShelfGain(0);
+  for (const { at, until, from, to } of steps) {
+    if (time <= at) {
+      return gain;
+    }
+    if (time < until) {
+      return from + ((to - from) * (time - at)) / (until - at);
+    }
+    gain = to;
+  }
+  return gain;
+}
 
 export interface DangerCutoffs {
   readonly highPass: number;

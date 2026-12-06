@@ -346,6 +346,8 @@ function readText(message: unknown): NetMessage {
       return { type: 'hash', tick: tick(message.tick), hash: text(message.hash) };
     case 'desync':
       return { type: 'desync', tick: tick(message.tick) };
+    case 'resume':
+      return { type: 'resume', tick: tick(message.tick), at: finite(message.at) };
     case 'ping':
       return {
         type: 'ping',

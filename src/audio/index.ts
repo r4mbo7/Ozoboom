@@ -11,7 +11,8 @@ import {
   type RecordingPartName,
   type RecordingVoice,
 } from './menu-track';
-import { barSeconds, sixteenthSeconds } from './clock';
+import { barSeconds, beatSeconds, sixteenthSeconds } from './clock';
+import { TICK_MS } from '../shared/tempo';
 import { reachesLine } from './held-bar';
 import { createMusic, type Music } from './music';
 import { musicHits } from './music-hits';
@@ -86,6 +87,23 @@ function everyPump(callback: () => void): () => void {
   return () => {
     clearInterval(timer);
   };
+}
+
+// The page time an online guest holds its game until: its host's line, `given`, which its music's
+// held loop moves onto, or while none came, the line its music would set, a beat on. Null once the
+// page reaches the host's line, and when no choice waits.
+function givenLine(
+  music: Music,
+  { now, currentTime, page }: { now: number; currentTime: number; page: number },
+  given: number | null,
+): number | null {
+  const toPage = (at: number) => page + (at - now) * 1000;
+  if (given === null) {
+    const estimate = music.nextResumeLine(now, currentTime, beatSeconds(music.tempo()));
+    return estimate === null ? null : toPage(estimate);
+  }
+  const at = music.resumeOnBeat(now, currentTime, { at: now + (given - page) / 1000 });
+  return at === null || page >= given - TICK_MS / 2 ? null : given;
 }
 
 export function heardNow(context: BaseAudioContext): number | null {
@@ -342,6 +360,9 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
         ? context.resume()
         : Promise.resolve();
     },
+    resyncTicks() {
+      return running?.music.resyncTicks() ?? [];
+    },
     replayBeats(ahead) {
       const holding = holdingHeardBar();
       if (holding === null) {
@@ -355,7 +376,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
         ? 0
         : holding.music.replayBeatsAt(now, holding.context.currentTime, ahead);
     },
-    waitsForBeat(state) {
+    waitsForBeat(state, aim = { ahead: 0 }) {
       const holding = holdingHeardBar();
       if (holding === null) {
         waiting = null;
@@ -367,20 +388,31 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
         flush();
       }
       const now = heardNow(context);
-      const at = now === null ? null : music.resumeOnBeat(now, context.currentTime);
       const page = performance.now();
-      // An output clock that stops while its context runs never reaches the line.
-      const stuck = waiting !== null && page - waiting.since > 2000 * barSeconds(music.tempo());
-      if (now === null || at === null || reachesLine(now, at) || stuck) {
+      if (now === null) {
         waiting = null;
         return null;
       }
-      waiting ??= { since: page, until: page + (at - now) * 1000 };
+      let line: number | null;
+      if ('given' in aim) {
+        waiting = null;
+        line = givenLine(music, { now, currentTime: context.currentTime, page }, aim.given);
+      } else {
+        const at = music.resumeOnBeat(now, context.currentTime, aim);
+        // An output clock that stops while its context runs never reaches the line.
+        const stuck = waiting !== null && page - waiting.since > 2000 * barSeconds(music.tempo());
+        if (at === null || reachesLine(now, at) || stuck) {
+          waiting = null;
+          return null;
+        }
+        waiting ??= { since: page, until: page + (at - now) * 1000 };
+        line = waiting.until;
+      }
       if (!flushed) {
         music.update(state, now, context.currentTime);
       }
       sfx.setClock(music.clock());
-      return waiting.until;
+      return line;
     },
     enter(state, landsAt) {
       if (running === null || isRealtimeStalled(running.context) || heard !== 'set') {
