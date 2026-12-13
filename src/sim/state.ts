@@ -136,6 +136,8 @@ export interface PlayerState extends Positioned {
   // `specials` re-poses the slow until then, its cause gone or not; the longer of two wins, never both.
   slowFactorExpiresTick?: number;
   slowFactorValue?: number;
+  // The kind of the special that posed that slow (bottle, sting): only a bottle's dazes the player.
+  slowFactorBy?: string;
   // While positive, statValue returns the base value of every stat.
   suppressedTicks?: number;
   dazzledTicks?: number;
@@ -700,6 +702,9 @@ export type SimEvent =
   // The Kiffeur's good mood reached a bad vibe past the rim of his aura.
   | { type: 'moodSpilled'; playerId: PlayerId; id: EntityId; x: number; y: number }
   | { type: 'playerHit'; playerId: PlayerId; damage: number }
+  // Bad vibe `kind`'s special slows the player, unless the Magic Potion shields them: a bottle about
+  // to land, a Clinger taking hold. A class that shrugs slows off still gets it, before its slowMul.
+  | { type: 'playerSlowed'; playerId: PlayerId; kind: string }
   | { type: 'playerDowned'; playerId: PlayerId }
   | { type: 'playerRevived'; playerId: PlayerId }
   | { type: 'playerReviving'; playerId: PlayerId; byPlayer: PlayerId; progress: number }

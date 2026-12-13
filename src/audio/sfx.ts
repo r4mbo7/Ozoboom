@@ -54,7 +54,7 @@ export type SfxName =
   | 'weaponGained'
   | 'weaponEvolved'
   | 'enemyYawn'
-  | 'enemyBottle'
+  | 'bottleHit'
   | 'enemyBabble'
   | 'enemyGrowl'
   | 'bossWhistle'
@@ -229,6 +229,19 @@ const RECHARGE_NOTES_BEATS = [
 ] as const;
 const RECHARGE_NOTE_SECONDS = 0.18;
 // `level` keeps the take's stacked voices under what the master takes in one instant.
+// The bottle's hit: `level` scales every voice up to just under the Potion magique, the loudest
+// sound of the game; the burst follows the pok, and each glass shard tinkles on its own side.
+const BOTTLE_HIT = {
+  level: 1.19,
+  burstAfter: 0.03,
+  shards: [
+    { after: 0.05, degree: 4, octave: 5, gain: 0.16, release: 0.08, pan: -0.4 },
+    { after: 0.105, degree: 6, octave: 5, gain: 0.14, release: 0.09, pan: 0.35 },
+    { after: 0.16, degree: 2, octave: 5, gain: 0.13, release: 0.09, pan: -0.2 },
+    { after: 0.22, degree: 1, octave: 6, gain: 0.1, release: 0.1, pan: 0.45 },
+  ],
+} as const;
+
 const POTION = {
   thunder: 1.8,
   level: 0.95,
@@ -278,17 +291,17 @@ export function sfxLimitsFor(tempo: Tempo): Readonly<Record<SfxName, SfxLimit>> 
     weaponSweep: { perFrame: 1, concurrent: 2, seconds: 0.2 },
     weaponSpark: { perFrame: 1, concurrent: 3, seconds: 0.07 },
     weaponHoop: { perFrame: 1, concurrent: 2, seconds: 0.22 },
-    weaponDiabolo: { perFrame: 1, concurrent: 2, seconds: 0.3 },
+    weaponDiabolo: { perFrame: 1, concurrent: 2, seconds: 0.27 },
     weaponFrisbee: { perFrame: 1, concurrent: 2, seconds: 0.2 },
     weaponFrisbeeCaught: { perFrame: 1, concurrent: 2, seconds: 0.22 },
-    weaponPlate: { perFrame: 1, concurrent: 2, seconds: 0.4 },
-    weaponTotem: { perFrame: 1, concurrent: 1, seconds: 0.5 },
+    weaponPlate: { perFrame: 1, concurrent: 2, seconds: 0.3 },
+    weaponTotem: { perFrame: 1, concurrent: 1, seconds: 0.3 },
     weaponFans: { perFrame: 1, concurrent: 1, seconds: beat / 2 },
-    weaponRibbon: { perFrame: 1, concurrent: 2, seconds: 0.3 },
+    weaponRibbon: { perFrame: 1, concurrent: 2, seconds: 0.19 },
     weaponGained: { perFrame: 1, concurrent: 1, seconds: 0.5 },
     weaponEvolved: { perFrame: 1, concurrent: 1, seconds: 0.8 },
     enemyYawn: { perFrame: 1, concurrent: 2, seconds: 0.6 },
-    enemyBottle: { perFrame: 1, concurrent: 2, seconds: 0.3 },
+    bottleHit: { perFrame: 1, concurrent: 2, seconds: 0.35 },
     enemyBabble: { perFrame: 1, concurrent: 2, seconds: 0.15 },
     enemyGrowl: { perFrame: 1, concurrent: 2, seconds: 0.35 },
     bossWhistle: { perFrame: 1, concurrent: 1, seconds: 0.2 },
@@ -433,8 +446,10 @@ export function sfxOf(
     }
     case 'enemyYawned':
       return 'enemyYawn';
-    case 'enemyShot':
-      return lookups.specialKindOf?.(event.kind) === 'bottle' ? 'enemyBottle' : null;
+    // The bottle is heard when it bursts on a player, never when thrown; a Clinger taking hold is
+    // seen on the player, not heard.
+    case 'playerSlowed':
+      return lookups.specialKindOf?.(event.kind) === 'bottle' ? 'bottleHit' : null;
     case 'enemyBabbled':
       return 'enemyBabble';
     case 'enemyRevived':
@@ -656,6 +671,7 @@ function dieThump(out: AudioNode, at: number, key: MusicKey, level: number): voi
 }
 const DEALT_DEGREES = [0, 2, 4, 5];
 const FANS_DEGREES = [0, 2, 4, 2, 5, 4];
+const RIBBON_DEGREES = [0, 2, 4, 7];
 
 export const VOICES: Readonly<Record<SfxName, Voice>> = {
   ...FULL_SKILL_VOICES,
@@ -936,8 +952,8 @@ export const VOICES: Readonly<Record<SfxName, Voice>> = {
   weaponSpark: (out, at, _variant, key) => {
     playTone(out, at, {
       wave: 'sine',
-      hz: keyHz(key, 4, 6),
-      toHz: keyHz(key, 4, 6) * 1.5,
+      hz: keyHz(key, 4, 5),
+      toHz: keyHz(key, 4, 5) * 1.5,
       glide: 0.04,
       gain: 0.12,
       attack: 0.001,
@@ -961,26 +977,31 @@ export const VOICES: Readonly<Record<SfxName, Voice>> = {
       filter: { type: 'bandpass', hz: 1700, toHz: 3300, glide: 0.2, q: 6 },
     });
   },
+  // The stick strikes the spool, a wooden tok, then a breath rising with the throw.
   weaponDiabolo: (out, at, _variant, key) => {
     playTone(out, at, {
-      wave: 'triangle',
-      hz: keyHz(key, 0, 4),
-      toHz: keyHz(key, 4, 4),
-      glide: 0.13,
-      gain: 0.15,
-      attack: 0.005,
-      hold: 0.11,
-      release: 0.02,
-    });
-    playTone(out, at + 0.14, {
-      wave: 'triangle',
+      wave: 'sine',
       hz: keyHz(key, 4, 4),
-      toHz: keyHz(key, 1, 4),
-      glide: 0.14,
-      gain: 0.15,
-      attack: 0.005,
-      hold: 0.12,
+      toHz: keyHz(key, 4, 3),
+      glide: 0.03,
+      gain: 0.36,
+      attack: 0.001,
+      hold: 0.01,
       release: 0.06,
+    });
+    playNoise(out, at, {
+      gain: 0.18,
+      attack: 0.001,
+      hold: 0.004,
+      release: 0.025,
+      filter: { type: 'bandpass', hz: 1500, q: 4 },
+    });
+    playNoise(out, at + 0.06, {
+      gain: 0.4,
+      attack: 0.05,
+      hold: 0.04,
+      release: 0.12,
+      filter: { type: 'bandpass', hz: 700, toHz: 2000, glide: 0.18, q: 3 },
     });
   },
   weaponFrisbee: (out, at, _variant, key) => {
@@ -1018,7 +1039,7 @@ export const VOICES: Readonly<Record<SfxName, Voice>> = {
         gain: 0.1 / (index + 1),
         attack: 0.001,
         hold: 0.01,
-        release: 0.3 - index * 0.08,
+        release: 0.28 - index * 0.08,
       });
     });
   },
@@ -1027,14 +1048,14 @@ export const VOICES: Readonly<Record<SfxName, Voice>> = {
       wave: 'sine',
       hz: keyHz(key, 4, 1),
       toHz: keyHz(key, 4, 0),
-      glide: 0.22,
-      gain: 0.5,
+      glide: 0.2,
+      gain: 0.26,
       attack: 0.003,
       hold: 0.06,
-      release: 0.3,
+      release: 0.23,
     });
     playNoise(out, at, {
-      gain: 0.18,
+      gain: 0.1,
       attack: 0.001,
       hold: 0.006,
       release: 0.05,
@@ -1059,17 +1080,18 @@ export const VOICES: Readonly<Record<SfxName, Voice>> = {
       filter: { type: 'bandpass', hz: 2600, q: 1.2 },
     });
   },
+  // A rainbow, one colour a note: the chord's four notes rising fast, soft and round.
   weaponRibbon: (out, at, _variant, key) => {
-    playTone(out, at, {
-      wave: 'triangle',
-      hz: keyHz(key, 0, 6),
-      toHz: keyHz(key, 4, 7),
-      glide: 0.26,
-      gain: 0.15,
-      attack: 0.01,
-      hold: 0.2,
-      release: 0.1,
-      vibrato: { hz: 8, cents: 30, delay: 0.04 },
+    RIBBON_DEGREES.forEach((degree, index) => {
+      playTone(out, at + index * 0.03, {
+        wave: 'triangle',
+        hz: keyHz(key, degree, 5),
+        gain: 0.14,
+        attack: 0.003,
+        hold: 0.012,
+        release: index === RIBBON_DEGREES.length - 1 ? 0.08 : 0.04,
+        filter: { type: 'lowpass', hz: 3000 },
+      });
     });
   },
   trapDropped: (out, at, _variant, key) => {
@@ -1598,24 +1620,65 @@ export const VOICES: Readonly<Record<SfxName, Voice>> = {
       filter: { type: 'lowpass', hz: 500 },
     });
   },
-  enemyBottle: (out, at, _variant, key) => {
-    playNoise(out, at, {
-      gain: 0.16,
-      attack: 0.01,
-      hold: 0.03,
-      release: 0.14,
-      filter: { type: 'bandpass', hz: 700, toHz: 2200, glide: 0.16, q: 1.2 },
-    });
-    playTone(out, at + 0.02, {
+  // The bottle bursts on a player: a firm hollow pok in the mids, then the glass shatters, a
+  // bright burst and four small shards tinkling either side, as loud as the loudest effects.
+  bottleHit: (out, at, _variant, key) => {
+    const { level, burstAfter, shards } = BOTTLE_HIT;
+    playTone(out, at, {
       wave: 'triangle',
-      hz: keyHz(key, 5, 3),
-      toHz: keyHz(key, 5, 2),
-      glide: 0.05,
-      gain: 0.12,
-      attack: 0.002,
-      hold: 0.012,
+      hz: keyHz(key, 4, 4),
+      toHz: keyHz(key, 0, 4),
+      glide: 0.03,
+      gain: 0.26 * level,
+      attack: 0.001,
+      hold: 0.008,
       release: 0.07,
-      filter: { type: 'lowpass', hz: 2600 },
+      filter: { type: 'lowpass', hz: 3200 },
+    });
+    playTone(out, at, {
+      wave: 'triangle',
+      hz: keyHz(key, 4, 3),
+      toHz: keyHz(key, 0, 3),
+      glide: 0.035,
+      gain: 0.12 * level,
+      attack: 0.001,
+      hold: 0.006,
+      release: 0.07,
+    });
+    playNoise(out, at, {
+      gain: 0.42 * level,
+      attack: 0.001,
+      hold: 0.003,
+      release: 0.035,
+      filter: { type: 'bandpass', hz: 1800, q: 3 },
+    });
+    playTone(out, at, {
+      wave: 'sine',
+      hz: keyHz(key, 0, 4),
+      toHz: keyHz(key, 5, 3),
+      glide: 0.04,
+      gain: 0.1 * level,
+      attack: 0.001,
+      hold: 0.004,
+      release: 0.05,
+    });
+    playNoise(out, at + burstAfter, {
+      gain: 0.42 * level,
+      attack: 0.003,
+      hold: 0.07,
+      release: 0.16,
+      filter: { type: 'bandpass', hz: 5000, toHz: 2800, glide: 0.12, q: 1 },
+    });
+    shards.forEach(({ after, degree, octave, gain, release, pan }) => {
+      playTone(out, at + after, {
+        wave: 'sine',
+        hz: keyHz(key, degree, octave),
+        gain: gain * level,
+        attack: 0.001,
+        hold: 0.005,
+        release,
+        pan,
+      });
     });
   },
   enemyBabble: (out, at, variant, key) => {

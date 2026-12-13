@@ -205,6 +205,8 @@ const INK = '#1a0c1e';
 const SKIN = '#7c4540';
 const LEAF = '#6fe36b';
 const SHIRT = '#246a2d';
+// How wide the cloth of a sleeve is, inside its ink.
+const SLEEVE = 6.6;
 const CREAM = '#fbeee0';
 // What of the headliner stands still, painted once: the deck, the backlight blurred around the
 // figure, and the shirt.
@@ -402,8 +404,69 @@ function glimmer(p: Pen, beat: number): void {
   }
 }
 
+// The right hand seen from behind, its back toward us and its palm toward the sun, a closed fist
+// with the index raised, in the frame of `inHand`: the index rises from the thumb's side, the inner
+// one; the knuckles of the three curled fingers step down toward the outer side, the little
+// finger's lowest; the folded thumb bulges on the inner side under the index. The left hand mirrors
+// it. Never two equal knuckles on either side of the raised finger: that is a middle finger.
+const HAND_TILT = 0.1;
+const INDEX_TIP: Point = [-1.58, -8.1];
+
+function fist(p: Pen): void {
+  const { g } = p;
+  g.beginPath();
+  g.moveTo(-1.9, 0.8);
+  // The thumb folded across the palm, bulging past the inner edge.
+  g.bezierCurveTo(-2.2, -0.2, -3.1, -0.6, -3.0, -1.7);
+  g.bezierCurveTo(-2.95, -2.6, -2.5, -3.0, -2.4, -3.6);
+  // The index, narrower at its rounded tip.
+  g.bezierCurveTo(-2.3, -5.4, -2.2, -6.9, -2.15, -8.0);
+  g.bezierCurveTo(-2.1, -8.9, -1.0, -8.9, -1.0, -8.0);
+  g.bezierCurveTo(-0.95, -6.8, -0.9, -5.6, -0.9, -4.4);
+  // The knuckles of the middle, ring and little fingers, each lower than the last.
+  g.quadraticCurveTo(-0.3, -5.0, 0.35, -4.1);
+  g.quadraticCurveTo(0.95, -4.6, 1.5, -3.6);
+  g.quadraticCurveTo(2.1, -3.9, 2.45, -2.9);
+  g.bezierCurveTo(2.7, -1.8, 2.5, -0.4, 1.9, 0.8);
+  g.closePath();
+}
+
+// The fine lines on the fist: the creases between the curled fingers and around the thumb, the
+// index's middle joint, and the rim of light on the side facing out.
+function fistLines(p: Pen): void {
+  const { g } = p;
+  p.alpha(0.55, () => {
+    p.seg(-0.9, -4.4, -0.82, -3.5, INK, 0.35);
+    p.seg(0.35, -4.1, 0.3, -3.3, INK, 0.35);
+    p.seg(1.5, -3.6, 1.42, -2.9, INK, 0.35);
+    g.beginPath();
+    g.moveTo(-2.35, -3.4);
+    g.quadraticCurveTo(-1.8, -2.5, -2.25, -0.9);
+    p.paint(null, INK, 0.35);
+  });
+  p.alpha(0.35, () => {
+    g.beginPath();
+    g.moveTo(-2.05, -6.2);
+    g.quadraticCurveTo(-1.65, -6.4, -1.3, -6.3);
+    p.paint(null, INK, 0.3);
+  });
+  p.alpha(0.65, () => {
+    g.beginPath();
+    g.moveTo(-1.2, -8.1);
+    g.bezierCurveTo(-1.12, -7.0, -1.08, -6.0, -1.08, -4.9);
+    g.moveTo(-0.6, -4.5);
+    g.quadraticCurveTo(-0.3, -4.75, 0.05, -4.5);
+    g.moveTo(0.7, -4.15);
+    g.quadraticCurveTo(0.95, -4.3, 1.2, -4.05);
+    g.moveTo(1.85, -3.45);
+    g.bezierCurveTo(2.35, -3.0, 2.35, -1.6, 2.1, -0.6);
+    g.lineCap = 'round';
+    p.paint(null, '#ffb070', 0.4);
+  });
+}
+
 // Futurum Sonat from behind, `sway` leaning their hands and hair, `bob` units lower on the kick:
-// the outline of their torso, hair and arms on the pen, and where their fingertips are.
+// the outline of their torso, hair and arms on the pen, and where their index tips are.
 function figure(p: Pen, sway: number, bob: number) {
   const cx = W / 2;
   const y = (v: number) => v + bob;
@@ -425,7 +488,7 @@ function figure(p: Pen, sway: number, bob: number) {
       [cx - 13.4, y(141.6)],
     ]);
   };
-  const tip = (d: number): Point => [cx + d * (hand[0] + 0.6 * sway * d), y(hand[1])];
+  const wrist = (d: number): Point => [cx + d * (hand[0] + 0.6 * sway * d), y(hand[1])];
   const hair = () => {
     const s = 0.8 * sway;
     blob(p, [
@@ -456,31 +519,64 @@ function figure(p: Pen, sway: number, bob: number) {
       [cx - 4.6, y(125.6)],
     ]);
   };
+  // The hand at the end of the forearm, in its own frame: `u` outward, `v` down from the wrist.
+  const inHand = (d: number, draw: () => void) => {
+    const [hx, hy] = wrist(d);
+    p.g.save();
+    p.g.translate(hx, hy);
+    p.g.scale(d, 1);
+    p.g.rotate(HAND_TILT);
+    draw();
+    p.g.restore();
+  };
+  // Where the index's tip is, for the sparkle each kick lights there.
+  const tip = (d: number): Point => {
+    const [hx, hy] = wrist(d);
+    const [u, v] = INDEX_TIP;
+    const [c, s] = [Math.cos(HAND_TILT), Math.sin(HAND_TILT)];
+    return [hx + d * (u * c - v * s), hy + u * s + v * c];
+  };
   // An arm, `d` -1 for the left and 1 for the right: its dark outline, or its skin and sleeve.
   const arm = (d: number, outline: boolean) => {
-    const [hx, hy] = tip(d);
+    const [hx, hy] = wrist(d);
     const [sx, sy] = [cx + d * shoulder[0], y(shoulder[1])];
     const [ex, ey] = [cx + d * elbow[0], y(elbow[1])];
     const [mx, my] = [lerp(sx, ex, 0.55), lerp(sy, ey, 0.55)];
-    const fx = hx + d * 0.8;
     if (outline) {
       p.seg(sx, sy, ex, ey, INK, 7);
       p.seg(ex, ey, hx, hy, INK, 6.2);
-      p.circ(hx, hy, 3.6, INK);
-      p.seg(hx, hy, fx, hy - 7.4, INK, 3.8);
+      inHand(d, () => {
+        fist(p);
+        p.paint(INK, INK, 2);
+      });
       return;
     }
     p.seg(sx, sy, ex, ey, SKIN, 4.4);
     p.seg(ex, ey, hx, hy, SKIN, 3.8);
     p.seg(sx, sy, mx, my, INK, 8.2);
-    p.seg(sx, sy, mx, my, SHIRT, 6.6);
+    p.seg(sx, sy, mx, my, SHIRT, SLEEVE);
+    // The sleeve's palm, in the right sleeve's frame mirrored by `d`: `x` from the shoulder along
+    // the sleeve, clipped to the sleeve's cloth, its rib on the axis and its middle halfway.
+    const length = Math.hypot(mx - sx, my - sy);
+    p.g.save();
+    p.g.translate(sx, sy);
+    p.g.scale(d, 1);
+    p.g.rotate(Math.atan2(my - sy, d * (mx - sx)));
+    p.g.beginPath();
+    p.g.roundRect(-SLEEVE / 2, -SLEEVE / 2, length + SLEEVE, SLEEVE, SLEEVE / 2);
+    p.g.clip();
     p.alpha(0.9, () => {
-      frond(p, mx - d * 3.4, my + 1.4, d > 0 ? -2.3 : -0.8, 0.55, LEAF);
+      // The rib's chord is 7 long, tilted by 0.6, its leaflets centred 0.3 off it, on its bend's side.
+      const scale = 0.55;
+      frond(p, length / 2 - 3.5 * scale, 0.3 * scale, -Math.atan2(0.6, 7), scale, LEAF);
     });
-    p.circ(hx, hy, 2.6, SKIN);
-    p.seg(hx, hy, fx, hy - 7.4, SKIN, 2);
+    p.g.restore();
+    inHand(d, () => {
+      fist(p);
+      p.paint(SKIN);
+      fistLines(p);
+    });
     p.alpha(0.7, () => {
-      p.seg(hx + d * 0.9, hy - 1.4, fx + d * 0.5, hy - 7, '#ffb070', 0.5);
       p.seg(ex + d * 1.6, ey, hx + d * 1.6, hy + 1, '#ffb070', 0.5);
     });
   };
@@ -598,9 +694,9 @@ function sonat(p: Pen, beat: number): void {
   });
   // Each kick lights both fingertips.
   for (const d of [-1, 1]) {
-    const [hx, hy] = tip(d);
+    const [fx, fy] = tip(d);
     const kick = pulse(beat, 4);
-    sparkle(p, hx + d * 0.8, hy - 8, 1.6 + 1.5 * kick, 0.5 + 0.5 * kick);
+    sparkle(p, fx, fy, 1.6 + 1.5 * kick, 0.5 + 0.5 * kick);
   }
 }
 

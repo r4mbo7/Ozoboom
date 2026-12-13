@@ -35,12 +35,12 @@ export function trackOf(tracks: readonly MusicTrack[], id: string): MusicTrack {
 }
 
 // The line-up poster a run of `trackId` opens on: one of those that list it, the same on every peer,
-// and whether its track headlines it.
+// and whether it credits the artist.
 export function posterOf(
   set: SetDefinition,
   trackId: string,
   seed: number,
-): { readonly poster: string; readonly headline?: 'track' } {
+): { readonly poster: string; readonly headline?: 'artist' } {
   const posters = set.posters ?? [];
   const listed = posters.filter((poster) => poster.trackIds.includes(trackId));
   const pool = listed.length > 0 ? listed : posters.slice(0, 1);

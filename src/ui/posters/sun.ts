@@ -6,9 +6,9 @@ import {
   type Pen,
   type PosterWords,
   TAU,
-  TITLE_FONT,
   rgba,
   rng,
+  titleWords,
 } from './pen';
 import { StillLayer } from './still';
 
@@ -135,8 +135,9 @@ export interface SunType {
   readonly aka?: string;
 }
 
-// The poster's type: the track, a rule with a diamond, the artist large with a glow, aka, the stage.
-// Their glows are blurred once, on a layer of their own, painted again as the fonts load.
+// The poster's type: the track, a rule with a diamond, the artist large with a glow, aka, the stage;
+// on a poster its track headlines, the rule, the track large in the artist's place, the stage. Their
+// glows are blurred once, on a layer of their own, painted again as the fonts load.
 export function sunTexts(p: Pen, words: PosterWords, type: SunType): NameGap {
   const { left, right } = p.view;
   return TEXTS.draw(p, (pen) => paintTexts(pen, words, type), {
@@ -147,21 +148,22 @@ export function sunTexts(p: Pen, words: PosterWords, type: SunType): NameGap {
 
 function paintTexts(p: Pen, words: PosterWords, type: SunType): NameGap {
   const shade = type.shade ?? 'rgba(8,4,20,.55)';
-  spaced(p, words.track.toUpperCase(), 31, 8.6, 700, type.gold, 3.4, shade);
+  if (words.artist !== null) {
+    spaced(p, words.track.toUpperCase(), 31, 8.6, 700, type.gold, 3.4, shade);
+  }
   p.alpha(0.75, () => {
     p.seg(W / 2 - 44, 41, W / 2 - 9, 41, type.gold, 0.45);
     p.seg(W / 2 + 9, 41, W / 2 + 44, 41, type.gold, 0.45);
   });
   p.lozenge(W / 2, 41, 2.4, 2.4, type.gold);
-  const first = words.first.toUpperCase();
-  const last = words.last.toUpperCase();
+  const [first, last] = titleWords(words);
   p.g.save();
-  p.g.font = `700 29px ${TITLE_FONT}`;
+  const {
+    widths: [a, b],
+    gap,
+  } = p.fitTitle([first, last], 700, 29, 11, LINE);
   p.g.textBaseline = 'alphabetic';
   p.g.textAlign = 'left';
-  const a = p.g.measureText(first).width;
-  const b = p.g.measureText(last).width;
-  const gap = 11;
   const x = W / 2 - (a + gap + b) / 2;
   const name = () => {
     p.g.fillText(first, x, 73);
@@ -177,11 +179,12 @@ function paintTexts(p: Pen, words: PosterWords, type: SunType): NameGap {
   p.g.shadowBlur = 0;
   name();
   p.g.restore();
-  if (words.alias !== null) {
-    spaced(p, words.alias, 87, 7, 600, type.aka ?? '#f0dcd0', 1.5, shade);
+  const alias = words.artist?.alias ?? null;
+  if (alias !== null) {
+    spaced(p, alias, 87, 7, 600, type.aka ?? '#f0dcd0', 1.5, shade);
   }
   spaced(p, words.stage.toUpperCase(), 101, 8.6, 700, type.stage, 4, shade);
-  return { x: x + a + gap / 2, y: 63 };
+  return { x: last === '' ? W / 2 : x + a + gap / 2, y: 63 };
 }
 
 // `n` things scattered the same on every frame, from `seed`.

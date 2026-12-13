@@ -8,9 +8,12 @@ import {
   TAU,
   TITLE_FONT,
   pulse,
+  titleWords,
 } from './pen';
 
 const W = POSTER_WIDTH;
+// A script whose letters join in a word.
+const JOINED = /\p{Script=Arabic}/u;
 
 // The inks of a psychedelic poster: its ground and dark ink, its edge, its two cartouches, and the
 // lettering of the name, a face over a dark outline and a coloured extrusion.
@@ -49,7 +52,8 @@ const lettered = new WeakMap<PsycheInks, Map<string, Letters>>();
 function letters(word: string, inks: PsycheInks, scale: number): Letters {
   // Lettered as large as it prints, so that it stays sharp on a large screen.
   const size = Math.round(Math.max(160, 60 * scale));
-  const ready = document.fonts.check(`900 40px ${TITLE_FONT}`);
+  // Checked on the word itself: a script's own face only loads for the letters it covers.
+  const ready = document.fonts.check(`900 40px ${TITLE_FONT}`, word);
   const made = `${String(size)}|${String(ready)}`;
   // One lettering per word, made again when the screen's size or the font changes.
   const cache = lettered.get(inks) ?? new Map<string, Letters>();
@@ -109,7 +113,8 @@ function letters(word: string, inks: PsycheInks, scale: number): Letters {
   f.globalCompositeOperation = 'source-atop';
   f.fillStyle = inks.band;
   f.fillRect(0, pad + height * 0.64, face.width, height * 0.07);
-  f.globalCompositeOperation = 'source-over';
+  // Over the face, or behind it where letters join, so that their joints show no line.
+  f.globalCompositeOperation = JOINED.test(word) ? 'destination-over' : 'source-over';
   f.lineWidth = 2.5 * k;
   f.strokeStyle = inks.inline;
   f.strokeText(word, bx, by);
@@ -152,13 +157,19 @@ function wavy(
   }
 }
 
+// The title's two words warped side by side across the poster; a title of one word, across it alone.
 function name(p: Pen, words: PosterWords, inks: PsycheInks, beat: number, cy: number): NameGap {
-  const a = letters(words.first.toUpperCase(), inks, p.view.scale);
-  const b = letters(words.last.toUpperCase(), inks, p.view.scale);
+  const [first, last] = titleWords(words);
+  const a = letters(first, inks, p.view.scale);
   const total = 272;
+  const x0 = (W - total) / 2;
+  if (last === '') {
+    wavy(p, a, x0, total, cy, 50, beat);
+    return { x: W / 2, y: cy };
+  }
+  const b = letters(last, inks, p.view.scale);
   const gap = 24;
   const wa = ((total - gap) * a.width) / (a.width + b.width);
-  const x0 = (W - total) / 2;
   wavy(p, a, x0, wa, cy, 50, beat);
   wavy(p, b, x0 + wa + gap, total - gap - wa, cy, 50, beat);
   return { x: x0 + wa + gap / 2, y: cy };
@@ -217,7 +228,8 @@ function frame(p: Pen, inks: PsycheInks): void {
   }
 }
 
-// A 60s-70s concert poster: the artist's name in swelling wavy letters over a pattern of the stage.
+// A 60s-70s concert poster: the artist's name, or the track's on a poster it headlines, in swelling
+// wavy letters over a pattern of the stage.
 export function psychePoster(
   p: Pen,
   beat: number,
@@ -232,9 +244,12 @@ export function psychePoster(
     frame(p, inks);
   }
   const gap = name(p, words, inks, beat, 84);
-  cartouche(p, words.track.toUpperCase(), inks.trackY ?? 26, inks, 2.6, inks.trackColor);
-  if (words.alias !== null) {
-    aka(p, words.alias, 128, inks);
+  if (words.artist !== null) {
+    cartouche(p, words.track.toUpperCase(), inks.trackY ?? 26, inks, 2.6, inks.trackColor);
+  }
+  const alias = words.artist?.alias ?? null;
+  if (alias !== null) {
+    aka(p, alias, 128, inks);
   }
   cartouche(p, words.stage.toUpperCase(), inks.stageY ?? 153, inks, 3, inks.stageColor);
   return gap;

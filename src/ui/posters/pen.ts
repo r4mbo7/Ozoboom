@@ -1,3 +1,4 @@
+import { direction } from '../../shared/i18n';
 import { frac } from '../../shared/scalar';
 
 // The line-up posters are drawn on a 320 x 180 composition, the size of their Lavish drawings, shown
@@ -27,16 +28,39 @@ export interface PosterView extends Box {
   readonly scale: number;
 }
 
-// What a poster prints, in the player's language; the artist's name parts into its two words.
+// What a poster prints, in the player's language: the artist it credits, or null when its track
+// headlines it.
 export interface PosterWords {
   readonly track: string;
   readonly stage: string;
+  readonly artist: ArtistWords | null;
+}
+
+// The artist's name parted into its two words, and the alias it goes by.
+export interface ArtistWords {
   readonly first: string;
   readonly last: string;
   readonly alias: string | null;
 }
 
-// The middle of the gap between the two words of the artist's name, where the poster tears.
+// The two words of a poster's title in capitals, as they print from the left, the tear running
+// between them: the artist's name, or the track's first word and the rest, read from the right in a
+// right-to-left language. A title of one word leaves the second empty.
+export function titleWords(words: PosterWords): readonly [string, string] {
+  if (words.artist !== null) {
+    return [words.artist.first.toUpperCase(), words.artist.last.toUpperCase()];
+  }
+  const title = words.track.toUpperCase();
+  const cut = title.indexOf(' ');
+  if (cut < 0) {
+    return [title, ''];
+  }
+  const first = title.slice(0, cut);
+  const rest = title.slice(cut + 1);
+  return direction() === 'rtl' ? [rest, first] : [first, rest];
+}
+
+// The middle of the gap between the two words of the poster's title, where it tears.
 export interface NameGap {
   readonly x: number;
   readonly y: number;
@@ -278,6 +302,26 @@ export class Pen {
     };
     this.g.letterSpacing = '0px';
     return lettering;
+  }
+
+  // A title's two words set on one line in `weight` and up to `size` units of the title font, shrunk
+  // until they hold in `most` units with `gap` between them, none after a title of one word. The
+  // font stays set; gives each word's width and the gap.
+  fitTitle(
+    words: readonly [string, string],
+    weight: number,
+    size: number,
+    gap: number,
+    most: number,
+  ): { readonly widths: readonly [number, number]; readonly gap: number } {
+    const space = words[1] === '' ? 0 : gap;
+    const measure = (k: number) => {
+      this.g.font = `${String(weight)} ${String(size * k)}px ${TITLE_FONT}`;
+      return [this.g.measureText(words[0]).width, this.g.measureText(words[1]).width] as const;
+    };
+    const [a, b] = measure(1);
+    const widths = a + b + space > most ? measure((most - space) / (a + b)) : ([a, b] as const);
+    return { widths, gap: space };
   }
 
   // Lettered text centred on `x` and `y`, the spacing after its last letter left out.

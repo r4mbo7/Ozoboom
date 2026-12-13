@@ -6,6 +6,7 @@ import { TrapGhost } from './trap-ghost';
 import { createBurster } from './class-bursts';
 import type { Family, RenderContext } from './context';
 import { DashArc } from './dash-arc';
+import { DazeMarks } from './player-daze';
 import { PlayerEmote } from './emotes';
 import { shadowAt } from './ground-sun';
 import { LifeArc } from './life-arc';
@@ -47,6 +48,7 @@ interface PlayerView {
   readonly aim: Sprite;
   readonly contour: Sprite;
   readonly dashArc: DashArc;
+  readonly daze: DazeMarks;
   readonly lifeArc: LifeArc;
   readonly emote: PlayerEmote;
   readonly carried: PlayerCarriedTraps;
@@ -88,6 +90,7 @@ export function createPlayers(ctx: RenderContext): Family & { readonly potion: P
       lying: new Downed(ctx, bodies, marks),
       powered: new PoweredBody(bodies.addChild(new Container())),
       walk: new WalkSpring(),
+      daze: new DazeMarks(marks),
       aim: add(marks, t.aim),
       contour: add(marks, t.contour),
       dashArc: new DashArc(arcs, () => ctx.options.tutorialCall?.gesture === 'dash'),
@@ -103,6 +106,7 @@ export function createPlayers(ctx: RenderContext): Family & { readonly potion: P
       view.tag.hide();
       view.glow.reset();
       view.dashArc.reset();
+      view.daze.hide();
       view.lifeArc.reset();
       view.emote.reset();
       hide(view.halo, view.shadow, view.aim, view.contour);
@@ -228,6 +232,7 @@ export function createPlayers(ctx: RenderContext): Family & { readonly potion: P
         lying.place(player.downed, x, y, angle, scale, color, share, burst, frame);
         if (player.downed) {
           look.hide();
+          view.daze.hide();
           hide(aim, contour);
           view.emote.reset();
           view.walk.reset();
@@ -258,6 +263,7 @@ export function createPlayers(ctx: RenderContext): Family & { readonly potion: P
           input.sinceHit = now - moment.hit;
           input.sinceSkill = now - moment.skill;
           lift = look.place(input) + body.lift;
+          view.daze.place(body.daze, bodyX, bodyY, player.radius, frame);
           potion.expose(view.powered, input, lookTextures.extent * scale);
         }
 

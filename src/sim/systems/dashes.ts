@@ -69,6 +69,7 @@ function shakeOff({ state, tempo }: StepContext, player: PlayerState): void {
   }
   delete player.slowFactorExpiresTick;
   delete player.slowFactorValue;
+  delete player.slowFactorBy;
 }
 
 function recharge({ state }: StepContext, player: PlayerState, rechargeBeats: number): void {

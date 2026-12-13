@@ -22,8 +22,10 @@ export const bottle: SpecialModule = (ctx, enemy, effect) => {
     ) {
       player.slowFactorExpiresTick = expiresAtTick;
       player.slowFactorValue = effect.slowFactor;
+      player.slowFactorBy = effect.kind;
     }
     player.slowFactor = Math.min(player.slowFactor ?? 1, player.slowFactorValue ?? 1);
+    state.events.push({ type: 'playerSlowed', playerId: player.id, kind: enemy.kind });
   }
 };
 

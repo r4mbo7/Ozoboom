@@ -3,6 +3,7 @@ import { MAIN_TEMPO } from '../shared/tempo';
 import type { PlayerId, PlayerState, SimState } from '../sim/state';
 import type { Frame } from './frame';
 import { type DanceClock, IdleDance } from './idle-dance';
+import { type Daze, DazeClock, sway } from './player-daze';
 
 // A share of its top speed: below it, a player stands still, though bodies may push it.
 export const WALKING = 0.15;
@@ -18,10 +19,13 @@ export interface DancedBody {
   // The body's scale against its rest size, and how high off the ground it is (0 on it).
   grow: number;
   lift: number;
+  // While a bottle or a Clinger slows the player, and through its ending: the body sways with it.
+  daze: Readonly<Daze> | null;
 }
 
 interface Entry {
   readonly dance: IdleDance;
+  readonly daze: DazeClock;
   readonly body: DancedBody;
   now: number;
 }
@@ -48,6 +52,7 @@ export class DancedBodies {
     }
     if (now < entry.now) {
       entry.dance.reset();
+      entry.daze.reset();
     }
     entry.now = now;
     const clock = this.clock;
@@ -63,11 +68,14 @@ export class DancedBodies {
     const walking = player.downed || (player.speed > 0 && moved / player.speed > WALKING);
     const pose = entry.dance.place(clock, walking);
     const facing = Math.atan2(player.aim.y, player.aim.x);
-    const shift = pose.shift * player.radius;
+    const daze = entry.daze.update(state, player, frame);
+    const dazed = daze === null ? null : sway(daze, frame.tempo, frame.calm);
+    const shift = (pose.shift + (dazed?.shift ?? 0)) * player.radius;
     const body = entry.body;
     body.x = lerp(player.prevX, player.x, alpha) - Math.sin(facing) * shift;
     body.y = lerp(player.prevY, player.y, alpha) + Math.cos(facing) * shift;
-    body.facing = facing + pose.turn;
+    body.facing = facing + pose.turn + (dazed?.turn ?? 0);
+    body.daze = daze;
     body.grow = (1 + GROW * pose.lift) * (1 - SQUASH * pose.squash);
     body.lift = pose.lift;
     return body;
@@ -78,7 +86,8 @@ export class DancedBodies {
     if (entry === undefined) {
       entry = {
         dance: new IdleDance(),
-        body: { x: 0, y: 0, facing: 0, grow: 1, lift: 0 },
+        daze: new DazeClock(),
+        body: { x: 0, y: 0, facing: 0, grow: 1, lift: 0, daze: null },
         now: Number.NaN,
       };
       this.entries.set(id, entry);

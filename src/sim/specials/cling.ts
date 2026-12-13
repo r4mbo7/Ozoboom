@@ -56,6 +56,7 @@ function attachIfFree(
     return;
   }
   enemy.clingingTo = playerId;
+  state.events.push({ type: 'playerSlowed', playerId, kind: enemy.kind });
   slow(player, slowFactor);
 }
 

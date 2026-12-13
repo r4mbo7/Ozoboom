@@ -7,6 +7,9 @@ const MUTE_SECONDS = 0.003;
 // What the effects and music buses pass on to the master chain.
 export const SFX_BUS_GAIN = 0.45;
 export const MUSIC_BUS_GAIN = 0.5;
+// What the effects lose against the music after their glue (-6 dB), so that the glue squeezes them
+// as before and every effect, loud or quiet, drops by the same amount.
+export const SFX_TRIM = 0.5;
 // What a bus may feed the limiter, whose threshold (-6 dB) a single file never reaches, from the
 // loudest sample of that file.
 export const LOUDEST_PEAK = 0.475;
@@ -65,7 +68,7 @@ export function createMasterChain(
   const musicLevel = context.createGain();
   musicLevel.gain.value = loudness(levels.music);
   const sfxLevel = context.createGain();
-  sfxLevel.gain.value = loudness(levels.effects);
+  sfxLevel.gain.value = SFX_TRIM * loudness(levels.effects);
   music.connect(glueOf(context)).connect(musicLevel);
   sfx.connect(glueOf(context)).connect(sfxLevel);
   const outputs: GainNode[] = [];
@@ -114,7 +117,7 @@ export function createMasterChain(
     },
     setLevels(value) {
       glideTo(musicLevel.gain, loudness(value.music));
-      glideTo(sfxLevel.gain, loudness(value.effects));
+      glideTo(sfxLevel.gain, SFX_TRIM * loudness(value.effects));
     },
   };
 }

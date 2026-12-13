@@ -23,10 +23,15 @@ export function artistLines(credit: string): { name: string; alias: string | nul
   return { name, alias: alias === undefined ? null : `aka ${alias}` };
 }
 
-function posterWords(entry: EntryPoster): PosterWords {
+// What the poster of `entry` prints: the artist only on the one that credits them.
+export function posterWords(entry: Pick<EntryPoster, 'track' | 'stage' | 'headline'>): PosterWords {
+  const words = { track: t(entry.track), stage: t(entry.stage) };
+  if (entry.headline !== 'artist') {
+    return { ...words, artist: null };
+  }
   const { name, alias } = artistLines(CREDITS.music.name);
   const [first = name, ...rest] = name.split(' ');
-  return { track: t(entry.track), stage: t(entry.stage), first, last: rest.join(' '), alias };
+  return { ...words, artist: { first, last: rest.join(' '), alias } };
 }
 
 // The jagged line of the tear at `x`, a share of the poster's width, as the points of a clip path
@@ -92,11 +97,12 @@ export function createEntryOverlay(now: () => number, calm: () => boolean): Entr
     const sheet = el('div', 'ui-entry__sheet');
     whole = el('canvas', 'ui-entry__poster');
     whole.setAttribute('role', 'img');
-    // What the poster prints: a poster headlined by its track names no artist.
+    // What the poster prints: only the poster that credits the artist names them.
+    const { artist } = words;
     const lines =
-      entry.headline === 'track'
+      artist === null
         ? [words.track, words.stage]
-        : [words.track, `${words.first} ${words.last}`, words.alias, words.stage];
+        : [words.track, `${artist.first} ${artist.last}`, artist.alias, words.stage];
     whole.setAttribute('aria-label', lines.filter((line) => line !== null).join(', '));
     sheet.append(whole);
     copies = ['start', 'end'].map((side) => {
