@@ -71,6 +71,28 @@ export function follow(anchor: Anchor | null, tick: number, now: number): Follow
   return { anchor: { tick: anchor.tick, time: anchor.time + slew }, resynced: false };
 }
 
+export interface PatientFollow extends Follow {
+  // When the game was first heard too late for the music it still waits for; null once it stopped waiting.
+  readonly lateSince: number | null;
+}
+
+// Online, a late game catches up with the shared clock: the music keeps its own for `patience` seconds,
+// and follows the game only if it is still late then.
+export function followPatiently(
+  anchor: Anchor | null,
+  tick: number,
+  now: number,
+  lateSince: number | null,
+  patience: number,
+): PatientFollow {
+  const late = anchor === null ? 0 : now - tickToTime(anchor, tick);
+  const since = lateSince ?? now;
+  if (anchor === null || late <= RESYNC_SECONDS || now - since >= patience) {
+    return { ...follow(anchor, tick, now), lateSince: null };
+  }
+  return { anchor, resynced: false, lateSince: since };
+}
+
 export function stepsToSchedule(
   anchor: Anchor,
   cursor: number,

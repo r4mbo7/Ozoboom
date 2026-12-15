@@ -14,6 +14,7 @@ export interface PlayedGame {
   state(): SimState;
   lastTrackId(): string;
   setNamed(id: string): SetDefinition;
+  online(): boolean;
   // Absent, the speakers of the machine. A film renders into its own context, music and effects
   // apart, and is told when the files it plays next have decoded.
   film?: (loaded: () => Promise<void>) => BaseAudioContext;
@@ -49,6 +50,7 @@ export function createGameSound(
     trackFor: (set) => walkedTrack(TRACKS, set, game.lastTrackId(), game.state().seed),
     breakBars: (tier) =>
       game.setNamed(game.state().setId).tiers[tier]?.breakBars ?? DEFAULT_BREAK_BARS,
+    catchesUp: () => game.online(),
     trapEffectOf: (id) => content.traps.find((trap) => trap.id === id)?.effect.kind ?? id,
     sfxLookups: {
       attackKindOf: (classId) =>

@@ -1,6 +1,6 @@
 # Ozoboom
 
-[![Play on itch.io](https://img.shields.io/badge/Play-on_itch.io-fa5c5c)](https://brothercos.itch.io/ozoboom) [![Website](https://img.shields.io/badge/Website-ozoboom.pages.dev-d9a441)](https://ozoboom.pages.dev/) [![Discord](https://img.shields.io/badge/Discord-chat-5865F2)](https://discord.gg/YcEGRxaqcu) ![Visitors](https://visitor-badge.laobi.icu/badge?page_id=r4mbo7.Ozoboom)
+[![Wishlist on Steam](https://img.shields.io/badge/Wishlist-on_Steam-1b2838)](https://store.steampowered.com/app/5530780/Ozoboom/?utm_source=github) [![Play on itch.io](https://img.shields.io/badge/Play-on_itch.io-fa5c5c)](https://brothercos.itch.io/ozoboom) [![Website](https://img.shields.io/badge/Website-ozoboom.pages.dev-d9a441)](https://ozoboom.pages.dev/) [![Discord](https://img.shields.io/badge/Discord-chat-5865F2)](https://discord.gg/YcEGRxaqcu) ![Visitors](https://visitor-badge.laobi.icu/badge?page_id=r4mbo7.Ozoboom)
 
 ![Ozoboom: four players defend the Main stage at night against a boss](media/banner.jpg)
 
@@ -28,7 +28,7 @@ Ozoboom is a co-op survival game (a _bullet heaven_) set at a psytrance festival
   - **Fusions**: a weapon plus the right upgrade becomes a stronger weapon.
   - **Relics** dropped by bosses.
 
-The full game, with more stages, will come out on Steam: [ozoboom.pages.dev](https://ozoboom.pages.dev/) presents it. The name comes from _Ozora_ and _Boom_, two psytrance festivals.
+The full game, with more stages, is coming to Steam: [**wishlist it**](https://store.steampowered.com/app/5530780/Ozoboom/?utm_source=github) to hear when it is out. [ozoboom.pages.dev](https://ozoboom.pages.dev/) presents it. The name comes from _Ozora_ and _Boom_, two psytrance festivals.
 
 ![Pick your upgrade: a fusion and a legendary card among the offers](media/upgrades.jpg)
 

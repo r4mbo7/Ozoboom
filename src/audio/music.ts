@@ -12,7 +12,7 @@ import {
   barSeconds,
   beatSeconds,
   firstStepAtOrAfter,
-  follow,
+  followPatiently,
   sixteenthSeconds,
   sixteenthTicks,
   stepsToSchedule,
@@ -20,6 +20,7 @@ import {
   timeToTick,
   type Anchor,
   type Follow,
+  type PatientFollow,
 } from './clock';
 import { createFader } from './fade';
 import {
@@ -78,6 +79,9 @@ export interface MusicOptions {
   hits?: MusicHits | undefined;
   // By track id, the danger curves the artists set; absent, every track plays the default.
   dangers?: SoundFiles['dangers'] | undefined;
+  // The game plays on a clock shared with other pages, which it catches up with when it is late.
+  // Absent, never: a late game drops the time it lost.
+  catchesUp?: (() => boolean) | undefined;
 }
 
 export interface Music {
@@ -277,6 +281,7 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
   let mode: MusicMode | null = null;
   let segment: SetSegment | null = null;
   let followedTick = -1;
+  let lateSince: number | null = null;
   // The bar an upgrade choice loops, and the bus its first pass plays out on.
   let hold: HeldBar | null = null;
   // The resume line a pick read its beats off, for the hold it was read in.
@@ -368,13 +373,19 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
     }
     const followed =
       anchor !== null && (tick === followedTick || landing !== null)
-        ? { anchor, resynced: false }
+        ? { anchor, resynced: false, lateSince: null }
         : landing === null
-          ? follow(anchor, tick, now)
-          : { anchor: landing, resynced: true };
+          ? followTick(tick, now)
+          : { anchor: landing, resynced: true, lateSince: null };
     anchor = followed.anchor;
+    lateSince = followed.lateSince;
     followedTick = tick;
     return followed;
+  }
+
+  function followTick(tick: number, now: number): PatientFollow {
+    const patience = options.catchesUp?.() === true ? beatSeconds(groove.tempo) : 0;
+    return followPatiently(anchor, tick, now, lateSince, patience);
   }
 
   function followSegment(set: SetProgress): boolean {

@@ -201,6 +201,7 @@ export async function startGame(
       state: () => match.session.state,
       lastTrackId: () => prefs.trackId,
       setNamed,
+      online: () => onlineMatch !== null,
       ...(replay?.audio === undefined ? {} : { film: replay.audio }),
     },
     dev,

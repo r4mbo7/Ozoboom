@@ -48,6 +48,8 @@ export interface AudioEngineOptions {
   // bench that measures the synth passes {}, so a file placed on its track does not silence it.
   readonly sounds?: SoundFiles;
   readonly onKickScheduled?: (tick: number, time: number) => void;
+  // Whether a late game catches up, as an online one does (MusicOptions.catchesUp).
+  readonly catchesUp?: () => boolean;
   // The offline bench drives it from the audio clock.
   readonly repeat?: (callback: () => void) => () => void;
   // The menu track (MENU_RECORDING), loaded in the background: the menus wait for it in silence, and
@@ -313,6 +315,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
           },
           hits: musicHits(samples, sounds.silent),
           dangers: sounds.dangers,
+          catchesUp: options.catchesUp,
         },
         trackFor === undefined ? undefined : (set) => keyed(trackFor(set)),
       ),

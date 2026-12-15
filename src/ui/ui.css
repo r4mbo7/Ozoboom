@@ -323,6 +323,15 @@
   color: var(--ui-turquoise);
 }
 
+/* The demo's way to the Steam page: gold, under the turquoise of Play and of the selection. */
+.ui-action--wishlist:not([aria-current], :focus-visible) {
+  border-color: var(--or);
+}
+
+.ui-action--wishlist:not([aria-current]) .ui-action__icon {
+  color: var(--ui-or);
+}
+
 .ui-field {
   position: relative;
   padding: 16px 20px 18px;
@@ -8792,6 +8801,31 @@ button.ui-landscape {
   min-width: 180px;
 }
 
+/* The demo's Wishlist makes a sixth button beside Learn to play or the lobby: the row tightens to
+   keep them all on one line in every language. */
+@media (max-width: 1439px) and (min-height: 521px) {
+  .ui-end__actions[data-count='6'] .ui-button:not(.ui-button--primary) {
+    padding-inline: 16px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 1179px) and (min-height: 521px) {
+  .ui-end__actions[data-count='6'] .ui-action:not(.ui-action--wishlist) {
+    justify-content: center;
+    width: 52px;
+    padding: 0;
+  }
+
+  .ui-end__actions[data-count='6'] .ui-action:not(.ui-action--wishlist) .ui-action__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 /* The row keeps each button on one line: its hint is still read, not shown. */
 .ui-end .ui-action__hint {
   position: absolute;
@@ -12396,13 +12430,13 @@ button.ui-landscape {
     letter-spacing: 0.08em;
   }
 
-  .ui-end .ui-action {
+  .ui-end .ui-action:not(.ui-action--wishlist) {
     justify-content: center;
     width: 40px;
     padding: 0;
   }
 
-  .ui-end .ui-action__text {
+  .ui-end .ui-action:not(.ui-action--wishlist) .ui-action__text {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -12413,6 +12447,32 @@ button.ui-landscape {
   .ui-end .ui-action__icon {
     width: 20px;
     height: 20px;
+  }
+}
+
+/* Six buttons on a small phone: Wishlist too is its icon alone, and the ring alone shows the
+   selected one, as its chevron would land on its neighbour. */
+@media (max-height: 520px) and (min-width: 600px) and (max-width: 829px) {
+  .ui-end__actions[data-count='6'] {
+    column-gap: 12px;
+  }
+
+  .ui-end__actions[data-count='6'] .ui-button[aria-current]::before {
+    display: none;
+  }
+
+  .ui-end__actions[data-count='6'] .ui-action--wishlist {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+  }
+
+  .ui-end__actions[data-count='6'] .ui-action--wishlist .ui-action__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

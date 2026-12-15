@@ -1,7 +1,14 @@
 import type { MusicLayer, MusicPart, MusicTrack } from '../data/types';
 import { barOfTick, isBarTick, ticksIntoBar, type Tempo } from '../shared/tempo';
 import type { SetProgress, SetSegment, SimState } from '../sim/state';
-import { TICK_SECONDS, sixteenthSeconds, sixteenthTicks, tickToTime, type Anchor } from './clock';
+import {
+  LATE_TOLERANCE_SECONDS,
+  TICK_SECONDS,
+  sixteenthSeconds,
+  sixteenthTicks,
+  tickToTime,
+  type Anchor,
+} from './clock';
 import { DRUM_VOICES } from './drums';
 import { setEcho, type Bus } from './music-bus';
 import { clap, crash, hat, kick, pad, riser, snare, type MusicHits } from './music-hits';
@@ -117,7 +124,10 @@ export function sustain(groove: Groove, target: Bus, state: Playing, from: numbe
   const bar = barOfTick(tick, tempo);
   const barEnd = barEndTime(tempo, clock, bar);
   const end = Math.min(barEnd, cutTime(groove, clock));
-  if (layers.pad && !isBarTick(tick, tempo) && end > from) {
+  // The step of a bar line plays the pad, unless the game comes to it too late for that step.
+  const padPlays =
+    isBarTick(tick, tempo) && tickToTime(clock, tick) >= from - LATE_TOLERANCE_SECONDS;
+  if (layers.pad && !padPlays && end > from) {
     const release = end < barEnd ? PAD_CUT_RELEASE : PAD_RELEASE;
     pad(
       target.input,

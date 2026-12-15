@@ -1,6 +1,6 @@
 import { t } from '../shared/i18n';
 import { el, icon } from './dom';
-import { GEAR, KEYBOARD, SPEAKER, SPEECH } from './icons';
+import { GEAR, KEYBOARD, SPEAKER, SPEECH, STEAM } from './icons';
 
 export function createActionButton(
   label: string,
@@ -32,4 +32,13 @@ export function createSoundMixButton(): HTMLButtonElement {
 
 export function createFeedbackButton(): HTMLButtonElement {
   return createActionButton(t('Your feedback'), t('An idea, a bug? Tell us'), SPEECH);
+}
+
+// Its hint shows on no screen that has it: it is the button's title.
+export function createWishlistButton(): HTMLButtonElement {
+  const hint = t('The full game is coming to Steam');
+  const button = createActionButton(t('Wishlist'), hint, STEAM);
+  button.classList.add('ui-action--wishlist');
+  button.title = hint;
+  return button;
 }

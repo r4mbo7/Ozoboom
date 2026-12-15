@@ -26,6 +26,7 @@ import { createSunFollower } from './sun';
 import { type TitleOptions, type TitleScreen, createTitle } from './title';
 import { createTitleOptions } from './title-options';
 import { t } from '../shared/i18n';
+import { FULL_WISHLIST } from './full';
 import type { GameContent, TeaserDefinition, TrapDefinition } from '../data/types';
 import { BROKEN_LINK, DOOR, TWO_VERSIONS } from './icons';
 import type {
@@ -199,6 +200,7 @@ export function createUi(
   classes: readonly ClassInfo[] = CLASSES,
   portrait: CreatePortrait = () => swatchPortrait(classes),
   classTeasers?: readonly TeaserDefinition[],
+  wishlist = FULL_WISHLIST.open,
 ): Ui {
   const container = el('div', 'ui');
   container.append(el('style', '', veilStyle()));
@@ -286,10 +288,19 @@ export function createUi(
     );
     const title = createTitle(
       prompts,
-      titleActions(callbacks, shown, options.actions, menuInput, () => {
-        showMenu('programme');
-        programme.open();
-      }),
+      {
+        ...titleActions(callbacks, shown, options.actions, menuInput, () => {
+          showMenu('programme');
+          programme.open();
+        }),
+        ...(wishlist === undefined
+          ? {}
+          : {
+              wishlist() {
+                wishlist('title');
+              },
+            }),
+      },
       () => performance.now(),
     );
 
@@ -340,6 +351,11 @@ export function createUi(
         callbacks.onBoardName(pseudo);
       },
       feedback,
+      wishlist === undefined
+        ? undefined
+        : () => {
+            wishlist('end');
+          },
     );
     const lobby = createLobby(
       prompts,

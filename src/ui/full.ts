@@ -4,6 +4,7 @@ import type { PlayerState, SimState } from '../sim/state';
 import type { DecorId, SummonLook } from '../data/types';
 import type { ChangelogView, LeaderboardView } from './title';
 import type { PosterDrawing } from './posters/pen';
+import { type WishlistPlace, openWishlist } from './wishlist';
 
 export const FULL_PREVIEWS: Readonly<Record<DecorId, string>> = {};
 export const FULL_POSTERS: Readonly<Record<string, PosterDrawing>> = {};
@@ -21,3 +22,6 @@ export const FULL_BOARD_LINE: { readonly create?: CreateBoardLine } = {};
 export const FULL_LEADERBOARD: {
   readonly create?: (changed: (turned: boolean) => void) => LeaderboardView;
 } = {};
+export const FULL_WISHLIST: { readonly open?: (from: WishlistPlace) => void } = {
+  open: openWishlist,
+};

@@ -5,7 +5,7 @@ import { t } from '../shared/i18n';
 import { scoreBreakdown } from '../sim/score';
 import type { FestivalState, SimState } from '../sim/state';
 import { el, fillHint, icon, setFlag, setText } from './dom';
-import { createActionButton, createFeedbackButton } from './feedback-button';
+import { createActionButton, createFeedbackButton, createWishlistButton } from './feedback-button';
 import { openDiscord } from './discord';
 import { type PlayerCard, playerCards, turnCard } from './end-cards';
 import { formatDuration, formatNumber } from './format';
@@ -106,6 +106,7 @@ export function createEnd(
   onLearn: () => void,
   onBoardName: (pseudo: string) => void,
   onFeedback?: () => void,
+  onWishlist?: () => void,
 ): EndScreen {
   const element = el('section', 'ui-screen ui-overlay ui-end');
   element.setAttribute('aria-label', t('End of the game'));
@@ -142,6 +143,7 @@ export function createEnd(
   lobby.type = 'button';
   const quit = el('button', 'ui-button', t('Back to the title'));
   quit.type = 'button';
+  const wishlist = onWishlist === undefined ? null : createWishlistButton();
   const feedback = onFeedback === undefined ? null : createFeedbackButton();
   const discord = createActionButton(
     t('The afterparty'),
@@ -158,6 +160,7 @@ export function createEnd(
     learn,
     lobby,
     quit,
+    ...(wishlist === null ? [] : [wishlist]),
     ...(feedback === null ? [] : [feedback]),
     discord,
   );
@@ -205,6 +208,8 @@ export function createEnd(
       onBackToLobby();
     } else if (item === quit) {
       onQuit();
+    } else if (item === wishlist) {
+      onWishlist?.();
     } else if (item === discord) {
       openDiscord();
     } else {
@@ -333,9 +338,11 @@ export function createEnd(
         ...(learns ? [learn] : []),
         ...(leads ? [lobby] : []),
         quit,
+        ...(wishlist === null ? [] : [wishlist]),
         ...(feedback === null ? [] : [feedback]),
         discord,
       ];
+      actions.dataset.count = String(buttons.length);
       ticket.show(tallyOf(breakdown), !pace.calm());
       settle(buttons[0] ?? quit);
     },

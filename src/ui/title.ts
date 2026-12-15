@@ -6,6 +6,7 @@ import {
   createControlsButton,
   createSettingsButton,
   createSoundMixButton,
+  createWishlistButton,
 } from './feedback-button';
 import { openDiscord } from './discord';
 import { DISCORD, DOOR, GLOBE, PROGRAMME } from './icons';
@@ -63,6 +64,8 @@ export interface TitleActions {
   leaderboardOpened?(): void;
   // Absent, the title has no Quit entry: a browser closes its own tab.
   quitApp?(): void;
+  // Absent, the title has no Wishlist entry: the full game sends nobody to its store page.
+  wishlist?(): void;
 }
 
 export interface TitleOptions {
@@ -499,13 +502,15 @@ export function createTitle(
       : (FULL_LEADERBOARD.create?.(walkLeaderboard) ?? null);
   // Where the view put the selection when it opened, until its board arrives; -1 after.
   let placed = -1;
-  // With a Classement, the Programme shares its row with it: the column keeps its height.
   const leaderboardButton = leaderboard?.entry ?? null;
-  const leaderboardEntry = leaderboardButton === null ? [] : [leaderboardButton];
+  const wishlist = actions.wishlist === undefined ? null : createWishlistButton();
+  // The Programme shares its row with the Classement, or with the demo's Wishlist: the column keeps
+  // its height.
+  const besideProgramme = leaderboardButton ?? wishlist;
   let programmeRow: HTMLElement = programme;
-  if (leaderboardButton !== null) {
+  if (besideProgramme !== null) {
     programmeRow = el('div', 'ui-title__pair');
-    programmeRow.append(programme, leaderboardButton);
+    programmeRow.append(programme, besideProgramme);
   }
   const leaderboardBack = backButton();
 
@@ -522,7 +527,7 @@ export function createTitle(
         play,
         online,
         programme,
-        ...leaderboardEntry,
+        ...(besideProgramme === null ? [] : [besideProgramme]),
         sound.element,
         settings,
         ...(quit === null ? [] : [quit]),
@@ -717,6 +722,11 @@ export function createTitle(
   if (quit !== null) {
     activations.set(quit, () => {
       actions.quitApp?.();
+    });
+  }
+  if (wishlist !== null) {
+    activations.set(wishlist, () => {
+      actions.wishlist?.();
     });
   }
   activations.set(creditsBack, () => {
