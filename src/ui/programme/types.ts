@@ -52,6 +52,8 @@ export interface ProgrammeEntry {
   readonly chill?: () => void;
   // The demo shows the full game's entry as a silhouette: its sheet says « In the full game ».
   readonly locked?: true;
+  // The demo's locked entry: its « In the full game » opens the Steam page, by a click or confirm.
+  readonly wishlist?: () => void;
 }
 
 // A tab of the strip: its whole category as tiles, the selected one's sheet beside them.

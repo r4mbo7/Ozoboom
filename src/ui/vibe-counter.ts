@@ -145,12 +145,7 @@ export function createVibeCounter(): VibeCounter {
     });
     text = next;
     written = whole;
-    const label = tn(
-      whole,
-      '{vibes} vibe picked up by the team',
-      '{vibes} vibes picked up by the team',
-      { vibes: next },
-    );
+    const label = tn(whole, '{vibes} vibe picked up', '{vibes} vibes picked up', { vibes: next });
     element.setAttribute('aria-label', label);
     element.title = label;
   }

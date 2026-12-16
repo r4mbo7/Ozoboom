@@ -88,6 +88,7 @@
   /* In the guide's ink, dark by day and light by night: gold has no shade that reads on the green. */
   color: var(--texte);
   font-family: var(--font-title);
+  text-transform: var(--title-case);
   font-size: 3.6cqw;
   font-weight: 900;
   line-height: 1.4;

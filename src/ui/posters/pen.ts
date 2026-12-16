@@ -1,5 +1,6 @@
 import { direction } from '../../shared/i18n';
 import { frac } from '../../shared/scalar';
+import { capitals } from '../format';
 
 // The line-up posters are drawn on a 320 x 180 composition, the size of their Lavish drawings, shown
 // whole on any screen: what the screen shows past it, on two sides, is the view's margin.
@@ -47,10 +48,11 @@ export interface ArtistWords {
 // between them: the artist's name, or the track's first word and the rest, read from the right in a
 // right-to-left language. A title of one word leaves the second empty.
 export function titleWords(words: PosterWords): readonly [string, string] {
+  // A person's name keeps its own spelling in every language: Timo is never TİMO.
   if (words.artist !== null) {
     return [words.artist.first.toUpperCase(), words.artist.last.toUpperCase()];
   }
-  const title = words.track.toUpperCase();
+  const title = capitals(words.track);
   const cut = title.indexOf(' ');
   if (cut < 0) {
     return [title, ''];

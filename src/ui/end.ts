@@ -130,7 +130,7 @@ export function createEnd(
   const pill = el('div', 'ui-end__pill');
   pill.append(score, ...(board === null ? [] : [board.element]));
   const cards = el('ul', 'ui-end__cards');
-  cards.setAttribute('aria-label', t('The team'));
+  cards.setAttribute('aria-label', t('The players'));
   const lesson = createTrapLesson();
   // The lesson deals beside the cards: a phone has width to spare, not height.
   const table = el('div', 'ui-end__table');

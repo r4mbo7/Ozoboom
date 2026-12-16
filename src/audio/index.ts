@@ -518,6 +518,21 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
         applyMood();
       }
     },
+    leaveEnding() {
+      if (running === null) {
+        return;
+      }
+      // An ending asked in this frame starts first.
+      if (latest !== null) {
+        flush();
+      }
+      const { context, music } = running;
+      music.cutEnding(context.currentTime);
+      if (menuAt !== null) {
+        menuAt = context.currentTime;
+        pump();
+      }
+    },
     menuPosition() {
       if (running === null || !musicHeard() || isRealtimeStalled(running.context)) {
         return null;

@@ -19,6 +19,7 @@ import {
 } from './pen';
 import { StillLayer } from './still';
 import { sunFrame } from './sun';
+import { capitals } from '../format';
 
 const W = POSTER_WIDTH;
 const H = POSTER_HEIGHT;
@@ -193,11 +194,7 @@ export function mainStageMist(p: Pen, beat: number, words: PosterWords): NameGap
   const gap = TITLE.draw(p, (pen) => letterTitle(pen, titleOf(pen, words.track)), {
     box: { left, right, top: 0, bottom: 120 },
     sign: () =>
-      [
-        words.track,
-        direction(),
-        loaded(`900 40px ${TITLE_FONT}`, words.track.toUpperCase()),
-      ].join(),
+      [words.track, direction(), loaded(`900 40px ${TITLE_FONT}`, capitals(words.track))].join(),
   });
   sunFrame(p, P.or, 0.55);
   STAGE.draw(
@@ -207,7 +204,7 @@ export function mainStageMist(p: Pen, beat: number, words: PosterWords): NameGap
     },
     {
       box: { left, right, top: 150, bottom: 182 },
-      sign: () => words.stage + loaded(`700 8px ${BODY_FONT}`, words.stage.toUpperCase()),
+      sign: () => words.stage + loaded(`700 8px ${BODY_FONT}`, capitals(words.stage)),
     },
   );
   return gap;
@@ -593,7 +590,7 @@ interface Title {
 // The track's name as the title, in capitals, as wide as the frame holds it up to 40 units: the
 // tear parts its first word from the rest, read from the right in a right-to-left language.
 function titleOf(p: Pen, track: string): Title {
-  const text = track.toUpperCase();
+  const text = capitals(track);
   const cut = text.indexOf(' ');
   const parts = cut < 0 ? [text] : [text.slice(0, cut), text.slice(cut + 1)];
   const gap = parts.length > 1 ? GAP : 0;
@@ -715,7 +712,7 @@ function letterTitle(p: Pen, title: Title): NameGap {
 
 // « MAIN STAGE », small and spaced in turquoise at the foot, a dark glow behind it.
 function stageLine(p: Pen, stage: string): void {
-  const text = stage.toUpperCase();
+  const text = capitals(stage);
   const y = 166;
   const lettering = p.letter(text, 700, 7.6, BODY_FONT, 4, LINE);
   p.g.save();

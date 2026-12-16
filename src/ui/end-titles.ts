@@ -23,9 +23,11 @@ const FEATS: readonly Feat[] = [
   },
   {
     count: (tally) => tally.revives,
-    title: () => t('Got the team back up'),
+    title: () => t('Got friends back up'),
     proof: (count) =>
-      tn(count, '{count} ally healed', '{count} allies healed', { count: formatNumber(count) }),
+      tn(count, '{count} friend revived', '{count} friends revived', {
+        count: formatNumber(count),
+      }),
   },
   {
     count: (tally) => tally.badVibes,

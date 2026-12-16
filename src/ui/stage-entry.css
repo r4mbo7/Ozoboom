@@ -76,6 +76,7 @@
 
 .ui-entry__go {
   font-family: var(--font-title);
+  text-transform: var(--title-case);
   font-size: clamp(40px, 14dvh, 120px);
   font-weight: 900;
   white-space: nowrap;

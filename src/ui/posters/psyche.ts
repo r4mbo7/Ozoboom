@@ -10,6 +10,7 @@ import {
   pulse,
   titleWords,
 } from './pen';
+import { capitals } from '../format';
 
 const W = POSTER_WIDTH;
 // A script whose letters join in a word.
@@ -245,12 +246,12 @@ export function psychePoster(
   }
   const gap = name(p, words, inks, beat, 84);
   if (words.artist !== null) {
-    cartouche(p, words.track.toUpperCase(), inks.trackY ?? 26, inks, 2.6, inks.trackColor);
+    cartouche(p, capitals(words.track), inks.trackY ?? 26, inks, 2.6, inks.trackColor);
   }
   const alias = words.artist?.alias ?? null;
   if (alias !== null) {
     aka(p, alias, 128, inks);
   }
-  cartouche(p, words.stage.toUpperCase(), inks.stageY ?? 153, inks, 3, inks.stageColor);
+  cartouche(p, capitals(words.stage), inks.stageY ?? 153, inks, 3, inks.stageColor);
   return gap;
 }

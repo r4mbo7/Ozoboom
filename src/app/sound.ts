@@ -35,6 +35,25 @@ export function soundOf({ screen, paused, muted, hidden, landing, listening }: S
   };
 }
 
+const ENDS: readonly Screen[] = ['ending', 'end'];
+
+// Told each screen and the mood it asks, null to keep the one that plays: when the end of a set gives
+// way to a menu, its ending stops ringing and the menu music comes in at once.
+export function createMoodFollow(
+  audio: Pick<AudioEngine, 'setMood' | 'leaveEnding'>,
+): (screen: Screen, mood: Mood | null) => void {
+  let heard: Screen = 'title';
+  return (screen, mood) => {
+    if (mood !== null) {
+      audio.setMood(mood);
+    }
+    if (ENDS.includes(heard) && !ENDS.includes(screen) && screen !== 'game') {
+      audio.leaveEnding();
+    }
+    heard = screen;
+  };
+}
+
 // A Listen of the Programme: a browser suspends the audio in the background, so it resumes first.
 export function listen(audio: Pick<AudioEngine, 'start'>, play: () => void): void {
   void audio.start().then(play);

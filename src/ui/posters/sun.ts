@@ -11,6 +11,7 @@ import {
   titleWords,
 } from './pen';
 import { StillLayer } from './still';
+import { capitals } from '../format';
 
 const CREAM = '#fbeee0';
 const TEXTS = new StillLayer<NameGap>();
@@ -149,7 +150,7 @@ export function sunTexts(p: Pen, words: PosterWords, type: SunType): NameGap {
 function paintTexts(p: Pen, words: PosterWords, type: SunType): NameGap {
   const shade = type.shade ?? 'rgba(8,4,20,.55)';
   if (words.artist !== null) {
-    spaced(p, words.track.toUpperCase(), 31, 8.6, 700, type.gold, 3.4, shade);
+    spaced(p, capitals(words.track), 31, 8.6, 700, type.gold, 3.4, shade);
   }
   p.alpha(0.75, () => {
     p.seg(W / 2 - 44, 41, W / 2 - 9, 41, type.gold, 0.45);
@@ -183,7 +184,7 @@ function paintTexts(p: Pen, words: PosterWords, type: SunType): NameGap {
   if (alias !== null) {
     spaced(p, alias, 87, 7, 600, type.aka ?? '#f0dcd0', 1.5, shade);
   }
-  spaced(p, words.stage.toUpperCase(), 101, 8.6, 700, type.stage, 4, shade);
+  spaced(p, capitals(words.stage), 101, 8.6, 700, type.stage, 4, shade);
   return { x: last === '' ? W / 2 : x + a + gap / 2, y: 63 };
 }
 

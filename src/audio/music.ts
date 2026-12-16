@@ -88,6 +88,8 @@ export interface Music {
   update(state: SimState, now: number, currentTime: number): void;
   // Now during a game, after the ending once it is over.
   menuAt(currentTime: number): number;
+  // The ending of a set fades out over half a second, and the menus may come in at once.
+  cutEnding(currentTime: number): void;
   // Over one bar, in rhythm; returns the next beat of its grid.
   fadeOut(currentTime: number): number;
   // Over one bar, on the grid of the next update.
@@ -143,6 +145,7 @@ interface Sweep {
 }
 
 const WON_FADE_SECONDS = 1.5;
+const ENDING_CUT_SECONDS = 0.5;
 // In decibels, for a low-pass: the peak that makes the closing heard as a sweep.
 const DIVE_Q = 6;
 
@@ -755,6 +758,14 @@ export function createMusic(out: AudioNode, options: MusicOptions): Music {
     },
     menuAt(currentTime) {
       return mode === 'won' || mode === 'lost' ? Math.max(currentTime, endsAt) : currentTime;
+    },
+    cutEnding(currentTime) {
+      if (mode !== 'won' && mode !== 'lost') {
+        return;
+      }
+      retireBus(bus, ENDING_CUT_SECONDS);
+      bus = null;
+      endsAt = Math.min(endsAt, currentTime);
     },
     fadeOut(currentTime) {
       if (landing !== null && currentTime < landing.time) {

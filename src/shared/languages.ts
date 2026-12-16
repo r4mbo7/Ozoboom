@@ -4,6 +4,10 @@ export const LOCALES = [
   { id: 'en', name: 'English', dir: 'ltr' },
   { id: 'es', name: 'Español', dir: 'ltr' },
   { id: 'pt-BR', name: 'Português', dir: 'ltr' },
+  { id: 'de', name: 'Deutsch', dir: 'ltr' },
+  { id: 'it', name: 'Italiano', dir: 'ltr' },
+  { id: 'pl', name: 'Polski', dir: 'ltr' },
+  { id: 'tr', name: 'Türkçe', dir: 'ltr' },
   { id: 'ar', name: 'العربية', dir: 'rtl' },
 ] as const;
 

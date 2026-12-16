@@ -16,6 +16,7 @@ import { launchDetail, launchLabel, nightOf } from './night';
 import { PLAY } from './icons';
 import { createEndlessToggle } from './endless';
 import { createButtonRow } from './button-row';
+import { createLearnButton } from './learn-button';
 import { NO_MENU_INTENTS } from './navigation';
 import { type DrivenSeat, createClassCursors } from './class-cursors';
 import { createSeatInputs, unplugged } from './seat-input';
@@ -93,6 +94,7 @@ export function createClassPicker(
     stage: null,
     endless: false,
     seats: [],
+    played: true,
   };
   let device: InputDevice | null = null;
   // The press on a button came from the first seat's cursor, not from the mouse.
@@ -177,9 +179,8 @@ export function createClassPicker(
   const confirmText = el('span', 'ui-launch__label');
   const confirmMore = el('span', 'ui-launch__detail');
   confirm.append(confirmText, confirmMore);
-  const learn = el('button', 'ui-button', t('Learn to play'));
-  learn.type = 'button';
-  learn.tabIndex = -1;
+  const learnButton = createLearnButton();
+  const learn = learnButton.button;
   const back = el('button', 'ui-button');
   back.type = 'button';
   back.tabIndex = -1;
@@ -197,13 +198,18 @@ export function createClassPicker(
   back.addEventListener('click', () => {
     actions.leave();
   });
-  const buttons = createButtonRow(row, [
+  // In the order they are laid out: before a first set, the tutorial comes before the launch.
+  const rowButtons = [
     ...(roomInvite === null ? [] : [roomInvite.button]),
     endless.toggle.button,
     confirm,
     learn,
     back,
-  ]);
+  ];
+  // Laid first, the tutorial stays a side step from where down from the cards lands: the launch.
+  const buttons = createButtonRow(row, rowButtons, () =>
+    learnButton.first && !learn.hidden ? confirm : null,
+  );
   const footer = el('div', 'ui-lobby__actions');
   // In the row of the buttons: the picker already fills the height of a laptop screen.
   footer.append(endless.toggle.button, confirm, learn, back);
@@ -597,6 +603,7 @@ export function createClassPicker(
     // The tutorial takes the place of the endless switch, which the scene screen asks for.
     endless.set(model.endless, oneScene);
     learn.hidden = oneScene || together() || model.room !== undefined;
+    learnButton.place(!model.played, { footer, row: rowButtons, launch: confirm, back });
     setText(
       back,
       model.room !== undefined

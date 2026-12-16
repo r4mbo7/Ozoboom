@@ -1,9 +1,13 @@
 import { FULL_CATALOGS } from './full';
 import { LOCALES, type Locale, isLocale } from './languages';
 import ar from './locales/ar.json' with { type: 'json' };
+import de from './locales/de.json' with { type: 'json' };
 import es from './locales/es.json' with { type: 'json' };
 import fr from './locales/fr.json' with { type: 'json' };
+import it from './locales/it.json' with { type: 'json' };
+import pl from './locales/pl.json' with { type: 'json' };
 import ptBR from './locales/pt-BR.json' with { type: 'json' };
+import tr from './locales/tr.json' with { type: 'json' };
 
 // An English text is its own key, and stands in for a missing translation (ADR 0024).
 export { LOCALES, type Locale };
@@ -42,7 +46,17 @@ export type Catalog = Readonly<Record<string, string | PluralForms>>;
 
 export type Params = Readonly<Record<string, string | number>>;
 
-const CATALOGS: Readonly<Record<Locale, Catalog>> = { fr, en: {}, es, 'pt-BR': ptBR, ar };
+const CATALOGS: Readonly<Record<Locale, Catalog>> = {
+  fr,
+  en: {},
+  es,
+  'pt-BR': ptBR,
+  de,
+  it,
+  pl,
+  tr,
+  ar,
+};
 
 export function catalogOf(locale: Locale): Catalog {
   return { ...CATALOGS[locale], ...FULL_CATALOGS[locale] };

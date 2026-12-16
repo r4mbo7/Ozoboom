@@ -1,6 +1,6 @@
 import { t } from '../shared/i18n';
 import { el, icon } from './dom';
-import { GEAR, KEYBOARD, SPEAKER, SPEECH, STEAM } from './icons';
+import { GEAR, KEYBOARD, LANGUAGE, SPEAKER, SPEECH, STEAM } from './icons';
 
 export function createActionButton(
   label: string,
@@ -15,8 +15,14 @@ export function createActionButton(
   return button;
 }
 
+// The language sign beside the gear: a player who does not read the current language finds the way
+// to another one.
 export function createSettingsButton(hint: string): HTMLButtonElement {
-  return createActionButton(t('Settings'), hint, GEAR);
+  const button = createActionButton(t('Settings'), hint, GEAR);
+  const icons = el('span', 'ui-action__icons');
+  icons.append(icon('ui-action__icon', LANGUAGE), ...button.querySelectorAll('.ui-action__icon'));
+  button.append(icons);
+  return button;
 }
 
 // A touch screen has no keys to choose: the button only shows elsewhere.

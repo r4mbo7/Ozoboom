@@ -92,10 +92,27 @@ function specialRow(name: string): HTMLElement {
   return row;
 }
 
-function lockedNote(): HTMLElement {
-  const note = el('p', 'ui-programme__locked');
-  note.append(icon('ui-programme__lock', LOCK), el('span', '', t('In the full game')));
-  return note;
+// « In the full game », a link to the Steam page where the entry has one, its key the confirm key.
+function lockedNote(
+  wishlist: (() => void) | undefined,
+  key: string | null,
+  keyStyle: KeyStyle,
+): HTMLElement {
+  const words = [icon('ui-programme__lock', LOCK), el('span', '', t('In the full game'))];
+  if (wishlist === undefined) {
+    const note = el('p', 'ui-programme__locked');
+    note.append(...words);
+    return note;
+  }
+  const link = el('button', 'ui-programme__locked');
+  link.type = 'button';
+  link.tabIndex = -1;
+  link.append(...words);
+  if (key !== null) {
+    link.append(keycap(key, keyStyle));
+  }
+  onPointerClick(link, wishlist);
+  return link;
 }
 
 export function createSheet(): Sheet {
@@ -122,7 +139,7 @@ export function createSheet(): Sheet {
       body.dataset.locked = entry.locked === true ? 'true' : 'false';
       body.replaceChildren(portrait.element, about);
       if (entry.locked === true) {
-        about.append(lockedNote());
+        about.append(lockedNote(entry.wishlist, confirmKey, keyStyle));
         return;
       }
       if (entry.line !== undefined) {

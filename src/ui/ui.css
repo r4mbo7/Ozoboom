@@ -254,12 +254,15 @@
   flex-direction: column;
   align-items: center;
   gap: 16px;
-  width: min(100%, 360px);
+  width: min(100%, 520px);
 }
 
+/* Two columns read top to bottom, so up and down keep the list's order and fit a phone held sideways. */
 .ui-languages__list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: repeat(5, auto);
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   gap: 12px;
   width: 100%;
   margin-top: 12px;
@@ -319,7 +322,14 @@
   color: var(--ui-muted);
 }
 
-.ui-action[aria-current] .ui-action__icon {
+/* Settings shows the language sign beside its gear. */
+.ui-action__icons {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+:is(.ui-action, .ui-language)[aria-current] .ui-action__icon {
   color: var(--ui-turquoise);
 }
 
@@ -516,6 +526,7 @@
 
 .ui-heading {
   font-family: var(--font-title);
+  text-transform: var(--title-case);
   font-size: clamp(24px, 4.6vw, 34px);
   text-wrap: balance;
   font-weight: 700;
@@ -1820,6 +1831,7 @@ svg.ui-title__lake {
   margin: 0;
   color: var(--class-color);
   font-family: var(--font-title);
+  text-transform: var(--title-case);
   font-size: clamp(30px, 4vw, 44px);
   font-weight: 900;
   line-height: 1.05;
@@ -1966,6 +1978,7 @@ svg.ui-title__lake {
 .ui-stats__name {
   color: var(--who);
   font-family: var(--font-title);
+  text-transform: var(--title-case);
   font-size: 26px;
   font-weight: 900;
   line-height: 1.1;
@@ -3033,6 +3046,7 @@ svg.ui-title__lake {
 /* Online, the invite holds the room's code: friends join with it from their own device. */
 .ui-invite__code {
   font-family: var(--font-title);
+  text-transform: var(--title-case);
   font-size: clamp(28px, 3.2vw, 44px);
   font-weight: 900;
   line-height: 1.05;
@@ -3349,6 +3363,7 @@ svg.ui-title__lake {
   margin: 0;
   color: color-mix(in srgb, var(--class-color) 70%, var(--texte));
   font-family: var(--font-title);
+  text-transform: var(--title-case);
   font-size: clamp(clamp(18px, 7.2cqi, 20px), 3.4cqi, 46px);
   font-weight: 900;
   line-height: 1.05;
@@ -3977,6 +3992,7 @@ svg.ui-title__lake {
 .ui-lobby__title {
   color: var(--texte);
   font-family: var(--font-title);
+  text-transform: var(--title-case);
   font-size: clamp(30px, 5vw, 44px);
   font-weight: 900;
   line-height: 1.1;
@@ -4207,6 +4223,61 @@ button.ui-landscape {
   border-color: var(--ui-line);
 }
 
+/* Before a first set, Learn to play wears gold and calls with its halo; the launch stays primary. */
+.ui-learn__badge {
+  display: none;
+}
+
+.ui-learn[data-first] {
+  border-color: var(--or);
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--or) 34%, var(--ui-panel)),
+    color-mix(in srgb, var(--or) 12%, var(--ui-panel))
+  );
+  text-shadow: 0 0 calc(12px * var(--ui-halo)) color-mix(in srgb, var(--or) 70%, transparent);
+}
+
+.ui-learn[data-first]:not([aria-current], :focus-visible) {
+  animation: ui-learn-call calc(4 * 60s / 145) ease-in-out infinite;
+}
+
+.calm > .ui .ui-learn[data-first] {
+  animation: none;
+}
+
+.ui-learn[data-first] .ui-learn__badge {
+  display: block;
+  position: absolute;
+  top: 0;
+  inset-inline-end: 22px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--or);
+  color: var(--ui-ink);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-shadow: none;
+  white-space: nowrap;
+  translate: 0 -55%;
+}
+
+@keyframes ui-learn-call {
+  0%,
+  100% {
+    box-shadow:
+      var(--ui-lift),
+      0 0 calc(6px * var(--ui-halo)) color-mix(in srgb, var(--or) 25%, transparent);
+  }
+
+  50% {
+    box-shadow:
+      var(--ui-lift),
+      0 0 calc(26px * var(--ui-halo)) color-mix(in srgb, var(--or) 60%, transparent);
+  }
+}
+
 .ui-toggle--endless,
 .ui-lobby__actions .ui-button.ui-toggle--endless {
   flex: none;
@@ -4327,6 +4398,7 @@ button.ui-landscape {
 .ui-stage__name {
   padding-inline: 6px;
   font-family: var(--font-title);
+  text-transform: var(--title-case);
   font-size: 22px;
   font-weight: 900;
   line-height: 1.15;
@@ -7247,6 +7319,8 @@ button.ui-landscape {
   --name-size: calc(24 * var(--card-unit));
 
   font-family: var(--font-title);
+
+  text-transform: var(--title-case);
   font-size: var(--name-size);
   font-weight: 700;
   line-height: 1.2;
@@ -7683,6 +7757,7 @@ button.ui-landscape {
 
 .ui-end__title {
   font-family: var(--font-title);
+  text-transform: var(--title-case);
   font-size: clamp(32px, 7vw, 56px);
   font-weight: 900;
   line-height: 1.05;

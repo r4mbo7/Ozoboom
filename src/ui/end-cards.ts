@@ -168,7 +168,7 @@ function backOf(
   feats.append(
     feat(t('Bad vibes'), tally.badVibes),
     feat(t('Bosses'), tally.bosses),
-    ...(team ? [feat(t('Allies healed'), tally.revives)] : []),
+    ...(team ? [feat(t('Friends revived'), tally.revives)] : []),
     feat(t('Vibes'), Math.round(tally.vibes)),
   );
   face.append(el('span', 'ui-end-card__name', playerLabel(player)), feats);

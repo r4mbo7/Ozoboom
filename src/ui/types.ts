@@ -88,6 +88,8 @@ export interface ClassPickerModel {
   stage: StagePickerModel | null;
   endless: boolean;
   seats: readonly PickerSeat[];
+  // False until the player starts the tutorial or ends a set: Learn to play then stands out, first in the row.
+  played: boolean;
   // In an online room: who sits where, and the code that invites the next one.
   room?: ClassPickerRoom;
 }

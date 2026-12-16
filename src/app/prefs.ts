@@ -8,6 +8,7 @@ import {
   type SoundMix,
   VOLUME_STEPS,
 } from '../ui/volume';
+import { hasRecord } from './records';
 import { readItem, writeItem } from './storage';
 
 export interface Prefs {
@@ -31,6 +32,8 @@ export interface Prefs {
   keys: KeyProfile;
   // The player's name online and on the leaderboard, '' until typed.
   pseudo: string;
+  // The tutorial was started or a set reached its end: the character screen stops pointing at the tutorial.
+  played: boolean;
 }
 
 const DEFAULT_CLASS_ID = 'mage';
@@ -54,6 +57,7 @@ const KEYS: Readonly<Record<StoredPref, string>> = {
   festival: 'ozoboom.festival',
   keys: 'ozoboom.keys',
   pseudo: 'ozoboom.pseudo',
+  played: 'ozoboom.played',
 };
 
 // Storage can be missing or refused (private browsing, blocked site data, a full quota): the game then plays with the defaults.
@@ -79,6 +83,7 @@ export function loadPrefs(storage: () => Storage | null, defaults: Prefs): Prefs
     festival: readFlag(storage, KEYS.festival) ?? defaults.festival,
     keys: parseKeyProfile(readItem(storage, KEYS.keys)) ?? defaults.keys,
     pseudo: trimPlayerName(readItem(storage, KEYS.pseudo) ?? defaults.pseudo),
+    played: readFlag(storage, KEYS.played) ?? defaults.played,
   };
 }
 
@@ -107,6 +112,8 @@ export function loadPlayerPrefs(
     festival: false,
     keys: DEFAULT_KEY_PROFILE,
     pseudo: '',
+    // A player from before this flag, who already holds a record, is no newcomer.
+    played: hasRecord(storage),
   });
   if (!classIds.includes(prefs.classId)) {
     prefs.classId = classIds.includes(DEFAULT_CLASS_ID) ? DEFAULT_CLASS_ID : (classIds[0] ?? '');

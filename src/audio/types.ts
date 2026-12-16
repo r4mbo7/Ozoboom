@@ -62,6 +62,9 @@ export interface AudioEngine {
   // On until told otherwise.
   setHitSound(enabled: boolean): void;
   setMood(mood: Mood): void;
+  // The end screen of a set gives way to a menu: its ending (sunrise or power down) fades out over
+  // half a second, and the menu music comes in at once, from its opening.
+  leaveEnding(): void;
   // null while the menus are silent or the sound is off.
   menuPosition(): MenuHeard | null;
   // Called when a game begins.

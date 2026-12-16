@@ -57,7 +57,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
   {
     id: 'frisbee',
     name: 'Frisbee',
-    description: 'It hits on the way out, then comes back to heal an ally.',
+    description: 'It hits on the way out, comes back to heal you or a friend.',
     roles: ['hitFar', 'heal'],
     rhythm: { everyBars: 1, steps: [4, 12] },
     effect: { kind: 'boomerang', damage: 21, heal: 9, range: 280, speed: 16 },
@@ -67,7 +67,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
   {
     id: 'assiettes-chinoises',
     name: 'Spinning Plates',
-    description: 'Its zones slow the bad vibes down and heal your allies.',
+    description: 'Its zones slow the bad vibes and heal you and your friends.',
     roles: ['slow', 'heal'],
     rhythm: { everyBars: 1, steps: [8] },
     effect: {
@@ -181,7 +181,7 @@ export const WEAPONS: readonly WeaponDefinition[] = [
   {
     id: 'frisbees-en-passes',
     name: 'Comet Frisbee',
-    description: 'It flies farther and faster, then returns to heal an ally.',
+    description: 'Farther and faster, it returns to heal you or a friend.',
     roles: ['hitFar', 'heal'],
     evolvedFrom: 'frisbee',
     rhythm: { everyBars: 1, steps: [4, 12] },

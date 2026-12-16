@@ -22,6 +22,44 @@
   src: url('/fonts/space-grotesk-variable.woff2') format('woff2');
 }
 
+/* Latin Extended glyphs only (ł, ğ, ş...): declared after the Latin face, they are looked up first
+   for their range alone, and only a page that shows one downloads them. */
+@font-face {
+  font-family: 'Cinzel Decorative';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/cinzel-decorative-700-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Cinzel Decorative';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url('/fonts/cinzel-decorative-900-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/space-grotesk-variable-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
 /* Arabic glyphs only: a page in another language never downloads them. */
 @font-face {
   font-family: 'Readex Pro';
@@ -58,6 +96,12 @@
   --font-title: 'Cinzel Decorative', 'Reem Kufi', Georgia, serif;
   --font-body: 'Space Grotesk', 'Readex Pro', system-ui, sans-serif;
   color-scheme: dark;
+}
+
+/* Cinzel's small capitals draw i without its dot, which Turkish reads as ı: its titles are set in full
+   capitals, which the browser writes İ and I. Every rule in the title font sets its text-transform. */
+:root:lang(tr) {
+  --title-case: uppercase;
 }
 
 * {

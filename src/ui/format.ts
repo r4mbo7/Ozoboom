@@ -18,6 +18,11 @@ function format(digits: number, value: number): string {
   return numbers.format(value);
 }
 
+// In the game's language: Turkish writes i as İ, not I.
+export function capitals(text: string): string {
+  return text.toLocaleUpperCase(locale());
+}
+
 export function formatNumber(value: number): string {
   return format(0, value);
 }

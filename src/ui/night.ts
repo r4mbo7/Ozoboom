@@ -70,7 +70,7 @@ export function nightNote(night: Night): string {
         'The set runs to the last boss, then the night takes off again: it ends when you fall.',
       );
     case 'festival':
-      return t('The other stages follow: at each sunrise, the team picks its exit.');
+      return t('The other stages follow: at each sunrise, you pick the exit.');
   }
 }
 

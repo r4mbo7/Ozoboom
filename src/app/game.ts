@@ -75,7 +75,7 @@ import { createLandscapeSetting } from './landscape-setting';
 import { loadPlayerPrefs } from './prefs';
 import { createSeats, openerOf, type LaunchedSeats } from './seats';
 import { type Settings, createSettings } from './settings';
-import { listen, soundOf, type Screen } from './sound';
+import { createMoodFollow, listen, soundOf, type Screen } from './sound';
 import { createStageListen } from './stage-listen';
 import { createCrashReport } from './crash';
 import { createGameStats, outcomeOf, sendGameEvent } from './stats';
@@ -177,6 +177,7 @@ export async function startGame(
   void learnKeyboardLayout(names);
   const prompts = createPrompts(keys, names);
 
+  const platform = platformOf(window);
   const stage = document.createElement('div');
   stage.className = 'game-stage';
   root.append(stage);
@@ -184,9 +185,13 @@ export async function startGame(
     createRenderer(stage, { calmMode: prefs.calmMode }, content, dev.light),
     () => {
       stage.remove();
-      showRendererUnavailable(root, () => {
-        window.location.reload();
-      });
+      showRendererUnavailable(
+        root,
+        () => {
+          window.location.reload();
+        },
+        platform.quit,
+      );
     },
   );
   const stillness = createStillness();
@@ -209,6 +214,7 @@ export async function startGame(
   );
 
   const entryClock = createEntryClock(audio, renderer);
+  const followMood = createMoodFollow(audio);
   // The names the poster of the entry shows.
   let poster: EntryPoster | null = null;
   const stageListen = createStageListen(content, audio, applySound);
@@ -308,7 +314,6 @@ export async function startGame(
   const latestRelease = FULL_RELEASES[0]?.version;
   let boardReads = 0;
   const readBoard = FULL_BOARD.read;
-  const platform = platformOf(window);
 
   const ui = createUi(
     root,
@@ -581,9 +586,7 @@ export async function startGame(
     audio.setVolume(prefs.volume / VOLUME_STEPS);
     audio.setLevels({ music: heardLevel(prefs.mix.music), effects: heardLevel(prefs.mix.effects) });
     audio.setHitSound(prefs.hitSound);
-    if (sound.mood !== null) {
-      audio.setMood(sound.mood);
-    }
+    followMood(screen, sound.mood);
   }
 
   function newMatch(
@@ -734,6 +737,7 @@ export async function startGame(
       stage: showsStageChoice(stages.length) ? stagePicker() : null,
       endless: prefs.endless,
       seats: seats.list(),
+      played: prefs.played,
     };
   }
 
@@ -837,6 +841,7 @@ export async function startGame(
   }
 
   function learn(): void {
+    settings.remember('played', true);
     lobbySeats = null;
     setMatch(soloMatch(true));
     beginGame(nextTrackId(TUTORIAL.id), 'solo');
@@ -1167,6 +1172,7 @@ export async function startGame(
     screen = 'end';
     fade.lift();
     const score = scoreOf(state);
+    settings.remember('played', true);
     ui.showEnd(state, teamSession(), keepRecord(browserStorage, state, score));
     const classId = state.players[0]?.classId;
     if (recording !== null && rankedNight !== null && classId !== undefined) {

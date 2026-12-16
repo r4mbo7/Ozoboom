@@ -1,7 +1,7 @@
 import type { InputDevice, MenuIntents } from '../input/intents';
 import { LOCALES, type Locale, t } from '../shared/i18n';
 import { el, fillHint, icon } from './dom';
-import { CHECK } from './icons';
+import { CHECK, LANGUAGE } from './icons';
 import { createMenu } from './menu';
 import type { Prompts } from './prompts';
 
@@ -20,7 +20,10 @@ export function createLanguageControl(current: Locale): HTMLButtonElement {
   );
   const state = el('span', 'ui-toggle__state', nameOf(current));
   state.lang = current;
-  button.append(text, state);
+  // The same sign as on the title's Settings button, to follow it here.
+  const control = el('span', 'ui-toggle__control');
+  control.append(state, icon('ui-action__icon', LANGUAGE));
+  button.append(text, control);
   return button;
 }
 

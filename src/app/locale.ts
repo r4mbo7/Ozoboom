@@ -3,15 +3,31 @@ import { browserStorage } from './storage';
 
 const KEY = 'ozoboom.locale';
 
+const LATIN_FACES = [
+  '900 1em "Cinzel Decorative"',
+  '700 1em "Cinzel Decorative"',
+  '400 1em "Space Grotesk"',
+  '700 1em "Space Grotesk"',
+];
+
+// A font loads at its first glyph: the menus would flash in a fallback face the first time. A
+// language whose letters live in their own font file loads it from the start.
+const OWN_GLYPHS: Partial<Record<Locale, { readonly faces: readonly string[]; glyph: string }>> = {
+  ar: { faces: ['700 1em "Reem Kufi"', '400 1em "Readex Pro"'], glyph: 'ع' },
+  pl: { faces: LATIN_FACES, glyph: 'ł' },
+  tr: { faces: LATIN_FACES, glyph: 'ş' },
+};
+
 export function startLocale(): void {
   const chosen = pickLocale(readChoice(), navigator.languages);
   setLocale(chosen, catalogOf(chosen));
   document.documentElement.lang = chosen;
   document.documentElement.dir = direction();
-  if (chosen === 'ar') {
-    // A font loads at its first glyph: the menus would flash in a fallback face the first time.
-    void document.fonts.load('700 1em "Reem Kufi"', 'ع');
-    void document.fonts.load('400 1em "Readex Pro"', 'ع');
+  const own = OWN_GLYPHS[chosen];
+  if (own !== undefined) {
+    for (const face of own.faces) {
+      void document.fonts.load(face, own.glyph);
+    }
   }
   document
     .querySelector('meta[name="description"]')

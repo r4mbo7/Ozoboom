@@ -40,7 +40,7 @@ export const KIFFEUR: ClassDefinition = {
   skill: {
     id: 'ola',
     name: 'Wave',
-    description: 'Your wave slows the bad vibes and speeds up the whole team.',
+    description: 'Your wave slows the bad vibes and speeds up you and your friends.',
     cooldownTicks: 4 * TICKS_PER_BAR,
     effect: {
       kind: 'ola',

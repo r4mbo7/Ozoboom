@@ -117,6 +117,8 @@ export function roomClassModel(model: LobbyModel): ClassPickerModel {
       classId: seat.classId,
       device: seat.remote ? null : 'keyboardMouse',
     })),
+    // Learn to play is not offered in a room.
+    played: true,
     room: {
       role: model.role,
       code: model.code ?? '',

@@ -73,6 +73,12 @@ export const GLOBE =
   '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>' +
   '<path d="M3 12h18M12 3c3.2 3.4 3.2 14.6 0 18M12 3c-3.2 3.4-3.2 14.6 0 18" fill="none" stroke="currentColor" stroke-width="1.8"/>';
 
+// The sign of a translation, a Chinese 文 beside a Latin A: it leads to the languages, whatever the
+// player reads.
+export const LANGUAGE =
+  '<path d="M7 1.6v2.4M2 4.6h10M3.6 4.6c1.4 4 3.9 6.6 7.9 8M10.4 4.6c-1.4 4-3.9 6.6-7.9 8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<path d="M11.6 22.2 16.9 9.6l5.3 12.6M13.6 17.6h6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+
 export const GEAR =
   '<circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" stroke-width="2"/>' +
   '<circle cx="12" cy="12" r="2" fill="currentColor"/>' +

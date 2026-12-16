@@ -283,6 +283,8 @@ export function createProgramme(
     }
     if (heard && entry.chill !== undefined) {
       entry.chill();
+    } else if (entry.wishlist !== undefined) {
+      entry.wishlist();
     } else {
       hear(entry);
     }

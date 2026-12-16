@@ -1,8 +1,8 @@
 import { nextFloat, seedRng } from '../../shared/prng';
 
-// The festival site printed on the Map tab (.lavish/programme, map A): the Main stage and Ambyss on
-// the shore of the pink lake in the west, the Dome and Pumpui away from it in the east. Garland lanes
-// join the Main stage, the Dome and Pumpui; Ambyss's only path is the lake trail along the west shore
+// The festival site printed on the Map tab (.lavish/programme, map A): the Main stage and Mistmere on
+// the shore of the pink lake in the west, Mycelion and Lanternfall away from it in the east. Garland lanes
+// join the Main stage, Mycelion and Lanternfall; Mistmere's only path is the lake trail along the west shore
 // to the Main stage.
 
 export type Point = readonly [number, number];
@@ -12,7 +12,7 @@ const SITE = { width: 256, height: 284, stop: 18 } as const;
 // The frame printed around the paper.
 const MARGIN = 4;
 
-// Where each stage lies, in the Map tab's order: the Main stage, the Dome, Ambyss, Pumpui.
+// Where each stage lies, in the Map tab's order: the Main stage, Mycelion, Mistmere, Lanternfall.
 export const SITE_STOPS: readonly Point[] = [
   [80, 66],
   [186, 214],
@@ -23,7 +23,7 @@ export const SITE_STOPS: readonly Point[] = [
 interface SitePath {
   readonly from: number;
   readonly to: number;
-  // As the walks between two stages: the lake trail to and from Ambyss, the garland lane elsewhere.
+  // As the walks between two stages: the lake trail to and from Mistmere, the garland lane elsewhere.
   readonly look: 'lane' | 'trail';
   // From the edge of its first stop to the edge of its last.
   readonly curve: readonly [Point, Point, Point, Point];
@@ -253,7 +253,7 @@ export const SITE_LAKE = ring(
   [48, 44],
   (a) => 1 + 0.07 * Math.sin(3 * a + 1.2) + 0.04 * Math.sin(5 * a + 0.4),
 );
-// Pumpui's beach, the dots of its sand a little inside its edge.
+// Lanternfall's beach, the dots of its sand a little inside its edge.
 const SAND_CENTER: Point = [218, 116];
 const SAND_RADII: Point = [36, 54];
 const SAND = ring(48, SAND_CENTER, SAND_RADII, (a) => 1 + 0.05 * Math.sin(3 * a));

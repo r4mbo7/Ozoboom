@@ -71,7 +71,7 @@ export const CLASSES: readonly ClassDefinition[] = [
   {
     id: 'healer',
     name: 'The Hygie',
-    role: 'Gets fallen friends back up faster than anyone.',
+    role: 'Heals all around; in co-op, gets fallen friends back up faster than anyone.',
     color: '#7cf2b0',
     maxHp: 130,
     speed: 7,

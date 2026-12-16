@@ -13,7 +13,7 @@ Ozoboom is a co-op survival game (a _bullet heaven_) set at a psytrance festival
 - **1 to 4 players**: play alone or together, on one screen or online.
 - **Any device**: keyboard and mouse, gamepad, or a phone's touch screen. Light enough to run on a phone.
 - **Browser to browser**: online play needs no account; a phone and a computer can play in the same room. Everyone just needs the same version of the game.
-- **Languages**: English, French, Spanish, Brazilian Portuguese, Arabic.
+- **Languages**: English, French, Spanish, Brazilian Portuguese, German, Italian, Polish, Turkish, Arabic.
 
 ## The demo
 
@@ -28,7 +28,7 @@ Ozoboom is a co-op survival game (a _bullet heaven_) set at a psytrance festival
   - **Fusions**: a weapon plus the right upgrade becomes a stronger weapon.
   - **Relics** dropped by bosses.
 
-The full game, with more stages, is coming to Steam: [**wishlist it**](https://store.steampowered.com/app/5530780/Ozoboom/?utm_source=github) to hear when it is out. [ozoboom.pages.dev](https://ozoboom.pages.dev/) presents it. The name comes from _Ozora_ and _Boom_, two psytrance festivals.
+The full game, with more stages, is coming to Steam: [**wishlist it**](https://store.steampowered.com/app/5530780/Ozoboom/?utm_source=github) to hear when it is out. [ozoboom.pages.dev](https://ozoboom.pages.dev/) presents it.
 
 ![Pick your upgrade: a fusion and a legendary card among the offers](media/upgrades.jpg)
 

@@ -3,6 +3,7 @@ import type { TeaserDefinition } from '../data/types';
 import { t } from '../shared/i18n';
 import { openDiscord } from './discord';
 import { el, icon } from './dom';
+import { FULL_WISHLIST } from './full';
 import { LOCK } from './icons';
 
 export const CLASS_TEASERS = FULL_TEASERS.filter((teaser) => teaser.kind === 'class');
@@ -14,7 +15,7 @@ export function showsStageChoice(stages: number): boolean {
   return stages + STAGE_TEASERS.length > 1;
 }
 
-// The arrows pass a teaser by; a click tells where to hear more about it.
+// The arrows pass a teaser by; a click opens the full game's Steam page, or Discord where there is none.
 function teaser(className: string, entry: TeaserDefinition): HTMLButtonElement {
   const node = el('button', `${className} ui-teaser`);
   node.type = 'button';
@@ -23,7 +24,11 @@ function teaser(className: string, entry: TeaserDefinition): HTMLButtonElement {
   node.setAttribute('aria-label', t('{name}, in the full game', { name: t(entry.name) }));
   node.addEventListener('click', (event) => {
     event.stopPropagation();
-    openDiscord();
+    if (FULL_WISHLIST.open === undefined) {
+      openDiscord();
+    } else {
+      FULL_WISHLIST.open('card');
+    }
   });
   return node;
 }
